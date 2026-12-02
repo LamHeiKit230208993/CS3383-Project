@@ -72,6 +72,24 @@ class PersonalDataControllerTest {
     @MockitoBean DeepSeekChatClient chatProvider;
 
     @Test
+    void settingsResetCanClearTheWorkspaceWithoutAChatSession() throws Exception {
+        catalogue.importSample();
+        var accepted = catalogue.status();
+        shopping.add(MILK, 2, "JASONS");
+        mvc.perform(post("/personal-data/reset").param("fromSettings", "true"))
+                .andExpect(redirectedUrl("/personal-data/reset?fromSettings=true"))
+                .andExpect(flash().attribute("personalError", "personal.confirmRequired"));
+        assertEquals(2, shopping.items().getFirst().quantity());
+
+        mvc.perform(post("/personal-data/reset").param("fromSettings", "true").param("confirm", "true"))
+                .andExpect(redirectedUrl("/settings#personal-data"))
+                .andExpect(flash().attribute("personalFeedback", "personal.resetDone"));
+        assertTrue(shopping.items().isEmpty());
+        assertEquals(accepted, catalogue.status());
+        assertEquals(MILK, catalogue.find(MILK).code());
+    }
+
+    @Test
     void exportsAcceptedCategoriesAndKeepsStateUntilResetCommits() throws Exception {
         catalogue.importSample();
         var accepted = catalogue.status();

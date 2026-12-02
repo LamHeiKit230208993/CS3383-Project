@@ -68,3 +68,12 @@ stays in view as the list scrolls and the expanded import button remains
 reachable by focus. At 375 px, it follows the items in normal page flow.
 From a Cart item comparison, verify that the back arrow reveals the destination
 name on hover and keyboard focus. Enter returns to the Cart that opened it.
+
+## Done item form checks
+
+In [`HelloControllerTest`](../../../src/test/java/com/pricewatch/web/HelloControllerTest.java),
+use MockMvc and the sample catalogue. Mark two JASONS milk packs Done through
+the inline endpoint. Reject changes to quantity and retailer and reject removal.
+Check that the original quantity, retailer, and Done state remain saved. Reopen
+the item using the native form and verify the edit succeeds. Checking an unknown
+item through the inline endpoint returns HTTP 404.

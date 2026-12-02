@@ -108,6 +108,27 @@ class AskTurnTest {
         verifyNoInteractions(catalogue);
     }
 
+    @Test
+    void sendsEarlierDynamicCardsAsCheckedContextOnTheNextTurn() {
+        var card = new AskShoppingTools.Card("wishlist", "Saved prices", "", List.of(
+                new AskShoppingTools.Row("Milk 2 L", "HK$28.00", "MILK-2L", 42L)), 42L);
+        when(shoppingTurn.cards()).thenReturn(List.of(card));
+        when(provider.reply(anyString(), anyList(), anyList(), any()))
+                .thenReturn(Optional.of("Here are the prices."))
+                .thenReturn(Optional.of("Do you want to add it to Cart?"));
+
+        String location = ask.send("Show my saved prices", "", session);
+        String chatId = location.substring(location.indexOf('=') + 1);
+        ask.replyToTurn(chatId, session);
+        ask.send("Can you add that item?", chatId, session);
+        ask.replyToTurn(chatId, session);
+
+        verify(provider).reply(anyString(), argThat(history -> history.stream().anyMatch(message ->
+                message.role().equals("assistant") && message.content().contains("App result data:")
+                        && message.content().contains("wishlist — Saved prices (list_id 42)")
+                        && message.content().contains("Milk 2 L [MILK-2L] (list_id 42)"))), anyList(), any());
+    }
+
     private AskController controller() {
         var messages = new StaticMessageSource();
         messages.setUseCodeAsDefaultMessage(true);

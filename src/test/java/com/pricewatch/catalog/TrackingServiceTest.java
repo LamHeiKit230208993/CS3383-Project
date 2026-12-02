@@ -50,7 +50,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -382,6 +386,101 @@ class TrackingServiceTest {
         tracking.configureTarget(period.id(), new BigDecimal("7.00"));
         assertEquals(0, alertEventRepository.findAll().stream().filter(event -> "TARGET".equals(event.getType())).count(),
                 "A target cannot use an accepted LIVE catalogue older than the retention window.");
+    }
+
+    @Test
+    void wishlistLookupAndBatchAddRespectExistingSelections() throws Exception {
+        catalog.importSample();
+        mvc.perform(get("/saved").param("code", " "))
+                .andExpect(model().attributeDoesNotExist("productToSave", "productLookupError"));
+        mvc.perform(get("/saved").param("code", "MISSING"))
+                .andExpect(model().attributeExists("productLookupError"));
+        mvc.perform(get("/saved").param("code", "P000000124"))
+                .andExpect(model().attributeExists("productToSave"));
+        mvc.perform(post("/saved/cart")).andExpect(redirectedUrl("/saved"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/saved/save").param("code", "MISSING"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/saved/save").param("code", "P000000124"))
+                .andExpect(flash().attributeExists("notice"));
+        mvc.perform(get("/saved").param("code", "P000000124"))
+                .andExpect(model().attributeDoesNotExist("productToSave", "productLookupError"));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/saved/cart").param("codes", "P000000124", "MISSING"))
+                    .andExpect(redirectedUrl("/saved")).andExpect(flash().attributeExists("notice"));
+            assertEquals(1, itemRepository.count());
+        }
+        mvc.perform(post("/saved/remove").param("code", "P000000124"))
+                .andExpect(redirectedUrl("/saved")).andExpect(flash().attributeExists("notice"));
+        assertTrue(tracking.savedProducts().isEmpty());
+        assertEquals(1, itemRepository.count());
+    }
+
+    @Test
+    void trackingRoutesStartAndStopRealPeriodsAndRejectMissingInputs() throws Exception {
+        catalog.importSample();
+        mvc.perform(post("/tracking/start").param("code", "P000000124").param("retailerCode", "MISSING"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/tracking/start-all").param("code", "MISSING"))
+                .andExpect(flash().attributeExists("error"));
+        assertTrue(tracking.trackingPeriods().isEmpty());
+        mvc.perform(post("/tracking/start").param("code", "P000000124").param("retailerCode", "AEON"))
+                .andExpect(flash().attributeExists("notice"));
+        String id = Long.toString(tracking.trackingPeriods().getFirst().id());
+        mvc.perform(post("/tracking/history/delete").param("trackingId", "-1"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/tracking/stop").param("trackingId", "invalid"))
+                .andExpect(status().isBadRequest()).andExpect(view().name("market-desk"));
+        mvc.perform(post("/tracking/stop").param("trackingId", "-1"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/tracking/stop").param("trackingId", id))
+                .andExpect(flash().attributeExists("notice"));
+        assertFalse(tracking.trackingPeriods().getFirst().enabled());
+        mvc.perform(post("/tracking/history/delete").param("trackingId", id))
+                .andExpect(flash().attributeExists("notice"));
+        mvc.perform(post("/tracking/start-all").param("code", "P000000124"))
+                .andExpect(flash().attributeExists("notice"));
+        assertEquals(4, tracking.trackingPeriods().stream().filter(TrackingView::enabled).count());
+        mvc.perform(post("/tracking/stop-all").param("code", "P000000124"))
+                .andExpect(flash().attributeExists("notice"));
+        assertTrue(tracking.trackingPeriods().stream().noneMatch(TrackingView::enabled));
+    }
+
+    @Test
+    void legacyAlertRoutesRetainRetailerSettingsAndUpdateExistingEvents() throws Exception {
+        catalog.accept(json(product("TRACK-ALERT", "[{\"supermarketCode\":\"STORE-A\",\"price\":\"5.00\"}]")),
+                "LIVE", "fixture-live");
+        String id = Long.toString(tracking.start("TRACK-ALERT", "STORE-A").id());
+        mvc.perform(post("/alerts/target").param("trackingId", id).param("targetPrice", "6.00")
+                        .param("code", "TRACK-ALERT"))
+                .andExpect(redirectedUrl("/alerts/rules?code=TRACK-ALERT"))
+                .andExpect(flash().attributeExists("notice"));
+        assertEquals(0, new BigDecimal("6.00").compareTo(tracking.trackingPeriods().getFirst().targetPrice()));
+        mvc.perform(post("/alerts/drop").param("trackingId", id).param("enabled", "true"))
+                .andExpect(redirectedUrl("/alerts")).andExpect(flash().attributeExists("notice"));
+        assertTrue(tracking.trackingPeriods().getFirst().dropEnabled());
+        mvc.perform(post("/alerts/drop").param("trackingId", id))
+                .andExpect(flash().attributeExists("notice"));
+        assertFalse(tracking.trackingPeriods().getFirst().dropEnabled());
+        mvc.perform(post("/alerts/target").param("trackingId", id))
+                .andExpect(flash().attributeExists("notice"));
+        assertNull(tracking.trackingPeriods().getFirst().targetPrice());
+        mvc.perform(post("/alerts/target").param("trackingId", "-1"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/alerts/drop").param("trackingId", "-1"))
+                .andExpect(flash().attributeExists("error"));
+        long eventId = alertEventRepository.findAll().getFirst().getId();
+        mvc.perform(post("/alerts/events/{eventId}/snooze", eventId))
+                .andExpect(flash().attributeExists("notice"));
+        assertTrue(alertEventRepository.findById(eventId).orElseThrow().getSnoozedUntil().isAfter(now.get()));
+        mvc.perform(post("/alerts/events/{eventId}/read", eventId))
+                .andExpect(flash().attributeExists("notice"));
+        assertEquals(now.get(), alertEventRepository.findById(eventId).orElseThrow().getReadAt());
+        mvc.perform(post("/alerts/events/{eventId}/snooze", -1))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/alerts/events/{eventId}/read", -1))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/alerts/settings")).andExpect(redirectedUrl("/alerts"));
     }
 
     @Test

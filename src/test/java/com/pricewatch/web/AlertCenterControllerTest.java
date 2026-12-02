@@ -213,6 +213,23 @@ class AlertCenterControllerTest {
     }
 
     @Test
+    void toastFeedShowsRetailerDropAndProductTargetWithTheirPriceEvidence() throws Exception {
+        tracking.configureDrop(aeonTrackingId(), true);
+        replacement.replace(livePack("8.00"), "LIVE", "toast-before", NOW.minusSeconds(60), "toast-before");
+        targets.setTarget(MILK, new BigDecimal("9.00"));
+        replacement.replace(livePack("7.00"), "LIVE", "toast-after", NOW, "toast-after");
+
+        String body = mvc.perform(get("/alerts/toasts"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(body.contains("Price drop"));
+        assertTrue(body.contains("Price target reached"));
+        assertTrue(body.contains("AEON · HK$8.00 → HK$7.00"));
+        assertTrue(body.contains("AEON · HK$8.00"));
+    }
+
+    @Test
     void livePriceEventsCanBeReadAndSnoozedFromTheHistoryRoute() throws Exception {
         targets.setTarget(MILK, BigDecimal.TEN);
         long legacy = aeonTrackingId();
@@ -246,6 +263,13 @@ class AlertCenterControllerTest {
         return tracking.trackingPeriods().stream()
                 .filter(period -> MILK.equals(period.productCode()) && "AEON".equals(period.retailerCode()))
                 .findFirst().orElseThrow().id();
+    }
+
+    private static ImportedCatalog livePack(String price) {
+        var label = new LocalizedText("Milk", "鮮奶", "鲜奶");
+        var pack = new ImportedProduct(MILK, label, label, label, label, label,
+                List.of(new ImportedListing("AEON", new BigDecimal(price), List.of())));
+        return new ImportedCatalog(List.of(pack), 1, 0);
     }
 
     private void action(MockHttpServletRequestBuilder request, String destination, String feedback) throws Exception {

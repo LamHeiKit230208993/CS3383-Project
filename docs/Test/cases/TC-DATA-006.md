@@ -28,3 +28,9 @@ The [HelloControllerTest](../../../src/test/java/com/pricewatch/web/HelloControl
 also checks the schedule description shown in Price data.
 [DailyRefreshPagesTest](../../../src/test/java/com/pricewatch/web/DailyRefreshPagesTest.java)
 checks the application startup and page entrypoints and the failure notice.
+
+The [coordinator unit checks](../../../src/test/java/com/pricewatch/catalog/DailyRefreshCoordinatorTest.java)
+use a fixed clock and a controlled executor. Check that disabled scheduling
+does not queue work, one executor rejection allows another visit to queue the
+check, and a failed attempt-state write does not turn an accepted live import
+into an error or cause another automatic check that day.

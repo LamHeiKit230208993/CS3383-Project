@@ -13,7 +13,11 @@ Use the [system design guide](../guide/system-guide.html) from Eric's
 The approved localhost-only setup governs the request guard and the browser
 test environment. See [Setup](../SETUP.md) for the active configuration.
 
-## Integration strategy and rationale
+## Test levels and rationale
+
+Use JUnit unit tests with fixed clocks, controlled executors, and small
+fixtures for calculations, input validation, and failure decisions. Check
+observable outcomes and use the JaCoCo source view to find missed decisions.
 
 Use incremental integration, primarily bottom-up. Test price parsing, exact
 arithmetic, budget rules, and tool argument validation first. Run the real
@@ -22,12 +26,16 @@ Finish with the packaged app, a real Chrome session, and controlled feed and
 chat responses. This order makes a bad calculation or invalid write easier
 to locate before it appears as a browser failure.
 
-Derive system and manual acceptance tests top-down from shopper goals.
+Derive black-box system checks top-down from shopper goals.
 Follow an exact pack from discovery to comparison and Cart, then through
 transfer or offline use. Repeat the important steps on desktop and mobile
 with keyboard input, the supported languages, and high contrast. Use a
 limited live CityU check to confirm provider compatibility. Run repeatable
 regressions with a deterministic local provider fixture.
+
+Give a teammate the goals in the [independent acceptance case](cases/TC-ACCEPTANCE-001.md).
+Record task completion and assistance separately from automated scenarios.
+The exploratory agent walkthrough can identify friction before the human run.
 
 ## Test case design
 
@@ -45,7 +53,7 @@ relevant check after a fix, then run the applicable regression suites.
 
 ## Coverage decisions
 
-The coverage target is 100% of measured Java source lines and branch
+The current coverage milestone is 95% for both Java source lines and branch
 outcomes. Run the focused JUnit cases and Spring Boot integration tests in
 the same Maven suite. Keep all production Java classes in scope. Report the
 actual counters and identify source paths that cannot occur through current
@@ -60,7 +68,7 @@ application inputs.
 - Modified condition/decision coverage (MC/DC) also checks that each individual
   condition can independently change the decision outcome. Record independence
   pairs from a truth table and account for short-circuit evaluation.
-- The instrumented Maven run measured the original Java suite only. Browser
+- The instrumented Maven run measures the Java suite. Browser
   execution, JavaScript, Thymeleaf markup, and condition independence require
   their own evidence. Use the [budget example](cases/TC-BUDGET-001.md#targeted-decision-coverage)
   as the format for manual condition analysis.

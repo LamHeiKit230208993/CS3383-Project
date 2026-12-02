@@ -4,6 +4,35 @@ Dated observations are preserved here. They describe the code and environment
 used for each run, not current coverage. Use the [current catalogue](test-case-catalog.md)
 for maintained cases.
 
+## Four level test review — 26 November 2026
+
+The JDK 21 package run passed **370 Java test executions** with zero failures,
+errors, and skips. The production source matches `806b268`. This working
+copy adds test cases for Ask, price and reminder rules, refresh recovery,
+Wishlist, legacy tracking routes, Cart and personal-data reset.
+
+| JaCoCo 0.8.14 measure | Main baseline | Expanded Java suite |
+| --- | ---: | ---: |
+| Source lines | 3,780/4,035 (93.68%) | 3,924/4,035 (97.25%) |
+| Branch outcomes | 1,875/2,237 (83.82%) | 1,954/2,237 (87.35%) |
+
+The instrumented run measured all 166 Java application classes with no
+exclusions. The 95% line target passed. The branch target is 172 outcomes
+away at the same denominator. The largest remaining gaps include rule and
+draft validation in Ask shopping tools, product selection and chat storage
+in Ask, and watch-rule save and reminder-state decisions. Treat the 81.13%
+line and 62.39% branch figures below as the original PR #24 baseline.
+
+The final packaged build passed 23 shopper and 15 milestone Chrome scenarios,
+two file database restart and upgrade checks, and two Node tests for browser
+coverage reporting. Browser and HTTP tests used controlled fixtures.
+
+An agent independently explored exact-pack comparison, Wishlist rule setup,
+adding to Cart, and opening the downloaded checklist after stopping the app.
+It observed that the rule editor loads asynchronously. Human acceptance and
+physical-device testing are pending. The
+[acceptance case](cases/TC-ACCEPTANCE-001.md) holds the teammate task list.
+
 ## Issue 27 Alerts and daily refresh retest — 23 November 2026
 
 All 341 Maven tests passed, including H2 upgrade, rollback, price drop,

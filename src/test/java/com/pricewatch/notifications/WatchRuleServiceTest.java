@@ -103,6 +103,44 @@ class WatchRuleServiceTest {
     }
 
     @Test
+    void dueIntervalEditsEvaluateOnlyAnEnabledRuleThatIsNotWaitingAndStillWishlisted() {
+        var qualifying = addRule("9", 1);
+        accept("LIVE", "8", "8");
+        now = qualifying.nextDueAt();
+        rules.save(PACK, qualifying.id(), new BigDecimal("9"), 1);
+        assertEquals(1, alerts.events(now).size());
+        assertEquals(now.plus(1, ChronoUnit.DAYS), rule(qualifying.id()).nextDueAt());
+
+        rules.reset();
+        alerts.reset();
+        accept("LIVE", "8", "8");
+        var waiting = addRule("5", 1);
+        now = waiting.nextDueAt();
+        rules.checkDue();
+        assertTrue(rule(waiting.id()).waitingForLive());
+        rules.save(PACK, waiting.id(), new BigDecimal("5"), 1);
+        assertTrue(alerts.events(now).isEmpty());
+        assertTrue(rule(waiting.id()).waitingForLive());
+
+        rules.reset();
+        accept("LIVE", "8", "8");
+        var paused = addRule("5", 1);
+        rules.setEnabled(PACK, paused.id(), false);
+        now = paused.nextDueAt();
+        rules.save(PACK, paused.id(), new BigDecimal("5"), 1);
+        assertFalse(rule(paused.id()).enabled());
+        assertTrue(alerts.events(now).isEmpty());
+
+        rules.reset();
+        var removed = addRule("5", 1);
+        tracking.removeSaved(PACK);
+        now = removed.nextDueAt();
+        rules.save(PACK, removed.id(), new BigDecimal("5"), 1);
+        assertFalse(tracking.savedProducts().stream().anyMatch(saved -> saved.product().code().equals(PACK)));
+        assertTrue(alerts.events(now).isEmpty());
+    }
+
+    @Test
     void independentTargetsKeepTheirOwnArmingAndHistoricEvidence() {
         var ten = addRule("10", null);
         var fifteen = addRule("15", null);

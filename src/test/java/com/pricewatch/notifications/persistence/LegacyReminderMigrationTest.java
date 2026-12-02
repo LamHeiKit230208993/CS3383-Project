@@ -201,6 +201,37 @@ class LegacyReminderMigrationTest {
         assertFalse(events.events(NOW).getFirst().activeReminder());
     }
 
+    @Test void migratedCartReminderRejectsStaleActionsAndPreservesValidEditDefaults() {
+        legacyRule(7, false, null);
+        legacyEvent(15, 7, null, null);
+        migration.afterPropertiesSet();
+        var active = events.events(NOW).stream().filter(item -> item.activeReminder()).findFirst().orElseThrow();
+        long ruleId = active.ruleId();
+
+        assertFalse(rules.dismissCartReminder(-1));
+        assertFalse(rules.snoozeCartReminder(-1));
+        assertThrows(IllegalArgumentException.class, () -> rules.addReminderToCart(-1));
+        assertThrows(IllegalArgumentException.class, () -> rules.updateMigratedTimeRule(MILK, ruleId, 0, 1, null));
+        assertThrows(IllegalArgumentException.class, () -> rules.updateMigratedTimeRule(MILK, ruleId, 7, 1000, null));
+        assertThrows(IllegalArgumentException.class, () -> rules.updateMigratedTimeRule(MILK, ruleId, 7, 3, "UNKNOWN"));
+
+        rules.updateMigratedTimeRule(MILK, ruleId, 7, null, "JASONS");
+        assertEquals(2, rules.rules(MILK).getFirst().cartQuantity());
+        assertEquals("AEON", rules.rules(MILK).getFirst().cartRetailer());
+        rules.updateMigratedTimeRule(MILK, ruleId, 7, 3, " ");
+        assertNull(rules.rules(MILK).getFirst().cartRetailer());
+        assertEquals(3, rules.rules(MILK).getFirst().cartQuantity());
+
+        assertTrue(rules.snoozeCartReminder(active.id()));
+        assertThrows(IllegalArgumentException.class, () -> rules.snoozeCartReminder(active.id()));
+        assertThrows(IllegalArgumentException.class, () -> rules.addReminderToCart(active.id()));
+
+        rules.updateMigratedTimeRule(MILK, ruleId, 14, null, null);
+        assertTrue(events.events(NOW).getFirst().read());
+        assertNull(events.events(NOW).getFirst().snoozedUntil());
+        assertThrows(IllegalArgumentException.class, () -> rules.dismissCartReminder(active.id()));
+    }
+
     @Test void failedHistoryInsertRollsBackMigratedRulesAndKeepsSourceRecords() {
         legacyRule(7, false, null);
         legacyEvent(15, 7, null, null);

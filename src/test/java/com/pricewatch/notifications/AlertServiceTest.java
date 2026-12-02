@@ -202,6 +202,8 @@ class AlertServiceTest {
     void historicalSummariesRemainStoredAndReadingAlertsCreatesNoSummary() {
         var historicalSummary = eventRepository.save(new AlertEventEntity(LocalDate.of(2026, 11, 5), 2,
                 START.minusSeconds(24 * 60 * 60L)));
+        var historicalSingleSummary = eventRepository.save(new AlertEventEntity(LocalDate.of(2026, 11, 4), 1,
+                START.minusSeconds(48 * 60 * 60L)));
         replaceLive("ALERT-READ", "5.00");
         var period = tracking.start("ALERT-READ", "STORE-A");
         tracking.configureTarget(period.id(), new BigDecimal("5.00"));
@@ -212,8 +214,14 @@ class AlertServiceTest {
         assertTrue(view(event.getId()).available());
         assertTrue(view(event.getId()).read());
 
-        assertEquals(1, count("SUMMARY"));
+        assertEquals(2, count("SUMMARY"));
         assertEquals(2, eventRepository.findById(historicalSummary.getId()).orElseThrow().getSummaryCount());
+        var summaries = alerts.events(now.get()).stream().filter(item -> "SUMMARY".equals(item.type())).toList();
+        assertTrue(summaries.stream().anyMatch(item -> item.message().equals(
+                "You have 2 new price alerts since your last summary.")));
+        assertTrue(summaries.stream().anyMatch(item -> item.message().equals(
+                "You have 1 new price alert since your last summary.")));
+        assertEquals(1, eventRepository.findById(historicalSingleSummary.getId()).orElseThrow().getSummaryCount());
         assertNotNull(eventRepository.findById(event.getId()).orElseThrow().getReadAt());
         assertNull(eventRepository.findById(event.getId()).orElseThrow().getSummarizedAt());
     }

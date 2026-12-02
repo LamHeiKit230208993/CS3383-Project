@@ -33,3 +33,8 @@ It creates an independent price rule, verifies its export and the linked price
 event, and checks that confirming reset clears both.
 
 Source [PersonalDataControllerTest](../../../src/test/java/com/pricewatch/web/PersonalDataControllerTest.java).
+
+With no Ask session, submit Reset from Settings with and without confirmation.
+The unconfirmed request must keep the Cart and return to the Settings-linked
+confirmation page. The confirmed request clears the Cart, preserves the
+accepted catalogue and product, and returns to the Personal data section.

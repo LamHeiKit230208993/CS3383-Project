@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
@@ -88,6 +89,73 @@ class HelloControllerTest {
         mvc.perform(post("/list/delete").param("listId", listId).param("confirmed", "true"))
                 .andExpect(redirectedUrl("/list"));
         mvc.perform(get("/list").param("listId", listId)).andExpect(status().isNotFound());
+    }
+
+    @Test void cartNameValidationKeepsExistingListsAndProtectsTheDefault() throws Exception {
+        catalog.importSample();
+        shopping.add("P000000124", 1);
+        String defaultId = shopping.lists().getFirst().id().toString();
+        String weekendId = Long.toString(shopping.createList("Weekend"));
+        shopping.createList("Weekday");
+        mvc.perform(post("/list/new").param("name", "Cart"))
+                .andExpect(redirectedUrl("/list"))
+                .andExpect(flash().attribute("error", "Use 1 to 100 characters and choose a name other than Cart or My list."));
+        mvc.perform(post("/list/rename").param("listId", weekendId).param("name", "weekday"))
+                .andExpect(redirectedUrl("/list?listId=" + weekendId))
+                .andExpect(flash().attribute("error", "There is already a shopping list with that name."));
+        mvc.perform(post("/list/delete").param("listId", defaultId).param("confirmed", "true"))
+                .andExpect(redirectedUrl("/list?listId=" + defaultId))
+                .andExpect(flash().attribute("error", "The main Cart cannot be renamed or deleted."));
+        mvc.perform(post("/list/delete").param("listId", "-1").param("confirmed", "true"))
+                .andExpect(redirectedUrl("/list")).andExpect(flash().attributeExists("error"));
+        assertEquals(3, shopping.lists().size());
+        assertEquals(1, shopping.items().size());
+        assertTrue(shopping.lists().stream().anyMatch(list -> "Weekend".equals(list.name())));
+    }
+
+    @Test void cartHttpTransferCreatesACopyAndRejectsBrokenFiles() throws Exception {
+        catalog.importSample();
+        shopping.add("P000000124", 2, "JASONS");
+        byte[] exported = mvc.perform(get("/list/export"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=shopping-list.json"))
+                .andReturn().getResponse().getContentAsByteArray();
+        mvc.perform(get("/list/export").param("listId", "-1")).andExpect(status().isNotFound());
+        mvc.perform(multipart("/list/import").file(new MockMultipartFile("file", "cart.json", "application/json",
+                        "{".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(redirectedUrl("/list")).andExpect(flash().attributeExists("error"));
+        assertEquals(1, shopping.lists().size());
+        mvc.perform(multipart("/list/import").file(new MockMultipartFile("file", "cart.json", "application/json", exported)))
+                .andExpect(redirectedUrlPattern("/list?listId=*")).andExpect(flash().attributeExists("notice"));
+        long copyId = shopping.lists().get(1).id();
+        assertEquals(2, shopping.items(copyId).getFirst().quantity());
+        assertEquals("JASONS", shopping.items(copyId).getFirst().selectedRetailerCode());
+        mvc.perform(post("/list/items/remove").param("listId", Long.toString(copyId)).param("code", "P000000124"))
+                .andExpect(redirectedUrl("/list?listId=" + copyId));
+        assertTrue(shopping.items(copyId).isEmpty());
+        assertEquals(2, shopping.items().getFirst().quantity());
+    }
+
+    @Test void doneCartItemRejectsEditsAndRemovalUntilReopened() throws Exception {
+        catalog.importSample();
+        shopping.add("P000000124", 2, "JASONS");
+        mvc.perform(post("/list/items/check").param("code", "MISSING").param("inline", "true"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/list/items/check").param("code", "P000000124").param("inline", "true").param("checked", "true"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/list/items/details").param("code", "P000000124").param("quantity", "3").param("retailerCode", "AEON"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post("/list/items/remove").param("code", "P000000124"))
+                .andExpect(redirectedUrl("/list")).andExpect(flash().attributeExists("error"));
+        assertEquals(2, shopping.items().getFirst().quantity());
+        assertEquals("JASONS", shopping.items().getFirst().selectedRetailerCode());
+        assertTrue(shopping.items().getFirst().checked());
+        mvc.perform(post("/list/items/check").param("code", "P000000124").param("checked", "false"))
+                .andExpect(redirectedUrl("/list"));
+        mvc.perform(post("/list/items/details").param("code", "P000000124").param("quantity", "3").param("retailerCode", "AEON"))
+                .andExpect(flash().attributeExists("notice"));
+        assertEquals(3, shopping.items().getFirst().quantity());
+        assertEquals("AEON", shopping.items().getFirst().selectedRetailerCode());
     }
 
     @Test void offlineChecklistDownloadsCheckedItemsAndTheirSavedPrices() throws Exception {

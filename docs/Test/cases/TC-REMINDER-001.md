@@ -30,5 +30,9 @@ The integration test uses populated fixtures.
    the rule transfer rolls back and both source rows survive. Remove the
    constraint and retry. Verify that personal-data reset clears migrated
    records and a later upgrade does not recreate them.
+7. Check reminder actions for a missing event, a snoozed occurrence, and an
+   occurrence whose rule was rescheduled. Invalid quantities, intervals,
+   and retailer choices must fail without changing the saved reminder.
+   A quantity omitted during editing keeps its saved retailer and pack count.
 
 Source [LegacyReminderMigrationTest](../../../src/test/java/com/pricewatch/notifications/persistence/LegacyReminderMigrationTest.java).

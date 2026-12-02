@@ -81,6 +81,17 @@ class AskShoppingToolsTest {
     }
 
     @Test
+    void rejectsMalformedToolArgumentsAndUnknownShoppingTools() throws Exception {
+        var turn = tools.open(ENGLISH, null, null);
+        assertEquals("Tool arguments must be an object.",
+                json.valueToTree(turn.execute("get_cart", null)).path("error").asText());
+        assertEquals("Tool arguments must be an object.",
+                json.valueToTree(turn.execute("get_cart", json.readTree("[]"))).path("error").asText());
+        assertEquals("Unknown shopping tool.",
+                json.valueToTree(turn.execute("unknown", json.readTree("{}"))).path("error").asText());
+    }
+
+    @Test
     void preparesOnceAndKeepsAnExistingRetailerWhenAddingToNamedCart() throws Exception {
         when(shopping.items(LIST)).thenReturn(List.of(item(3)));
         var turn = tools.open(ENGLISH, null, null);
@@ -259,6 +270,88 @@ class AskShoppingToolsTest {
     }
 
     @Test
+    void addingToWishlistPreparesWithoutWritingUntilApplied() throws Exception {
+        var turn = tools.open(ENGLISH, null, null);
+        var result = execute(turn, "propose_wishlist", """
+                {"operation":"add","product_code":"MILK-2L"}
+                """);
+
+        assertEquals("prepared", result.path("status").asText());
+        assertEquals(CODE, turn.operations().getFirst().preview().rows().getFirst().productCode());
+        verify(tracking, never()).save(CODE);
+
+        tools.apply(turn.operations().getFirst(), ENGLISH);
+
+        verify(tracking).save(CODE);
+    }
+
+    @Test
+    void removingTheRequestedWholeCartQuantityRemovesTheRow() throws Exception {
+        when(shopping.items(LIST)).thenReturn(List.of(item(3)));
+
+        var omittedQuantity = tools.open(ENGLISH, null, null);
+        execute(omittedQuantity, "propose_cart", """
+                {"operation":"remove","list_id":25,"product_code":"MILK-2L"}
+                """);
+        tools.apply(omittedQuantity.operations().getFirst(), ENGLISH);
+
+        var exactQuantity = tools.open(ENGLISH, null, null);
+        execute(exactQuantity, "propose_cart", """
+                {"operation":"remove","list_id":25,"product_code":"MILK-2L","quantity":3}
+                """);
+        tools.apply(exactQuantity.operations().getFirst(), ENGLISH);
+
+        verify(shopping, org.mockito.Mockito.times(2)).remove(LIST, CODE);
+        verify(shopping, never()).editDetails(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any());
+    }
+
+    @Test
+    void targetAndRetailerRulesCanBePausedAndDeletedThroughTheirOwnServices() throws Exception {
+        var target = new BigDecimal("28");
+        when(targets.rules()).thenReturn(List.of(new ProductTargetService.RuleView(CODE, target, true)));
+        when(tracking.legacyRules()).thenReturn(List.of(new TrackingView(8L, CODE, "Milk 2 L", "AEON",
+                true, NOW, null, target, true, true, List.of())));
+
+        confirmAlert("""
+                {"operation":"toggle","rule_id":"target:MILK-2L","enabled":false}
+                """);
+        verify(targets).setEnabled(CODE, false);
+        confirmAlert("""
+                {"operation":"toggle","rule_id":"retailer:8","enabled":true}
+                """);
+        verify(tracking).setLegacyAlertsEnabled(CODE, 8L, true);
+        confirmAlert("""
+                {"operation":"delete","rule_id":"retailer:8"}
+                """);
+        verify(tracking).deleteLegacyAlerts(CODE, 8L);
+    }
+
+    @Test
+    void selectingANewPackStartsANewAlertDraft() throws Exception {
+        var bread = new ProductView("BREAD-1", new LocalizedText("Bread", "麵包", "面包"),
+                new LocalizedText("Bread 1 loaf", "麵包 1 個", "面包 1 个"),
+                new LocalizedText("", "", ""), new LocalizedText("", "", ""),
+                new LocalizedText("", "", ""), true, List.of(), null, List.of());
+        when(catalogue.find("BREAD-1")).thenReturn(bread);
+        var turn = tools.open(ENGLISH, null, null);
+
+        execute(turn, "propose_alert", """
+                {"operation":"create","product_code":"MILK-2L","condition":"combined","target":20}
+                """);
+        execute(turn, "propose_alert", """
+                {"operation":"create","product_code":"BREAD-1","condition":"price"}
+                """);
+
+        assertEquals("BREAD-1", turn.draft().productCode());
+        assertEquals("price", turn.draft().condition());
+        assertNull(turn.draft().target());
+        assertTrue(execute(turn, "propose_alert", "{\"operation\":\"draft\"}")
+                .path("missing").toString().contains("price target"));
+        assertTrue(turn.operations().isEmpty());
+        verifyNoInteractions(watches);
+    }
+
+    @Test
     void calendarDraftCanBeInspectedAndDiscardedWithoutWritingARule() throws Exception {
         var turn = tools.open(ENGLISH, CODE, null);
         assertEquals("no_draft", execute(turn, "propose_alert", """
@@ -417,6 +510,38 @@ class AskShoppingToolsTest {
         assertRejected(turn, "propose_alert", """
                 {"operation":"update","rule_id":"watch:8","interval_days":-1}
                 """, "valid number of days");
+    }
+
+    @Test
+    void updateValidationKeepsMigratedLegacyAndScheduledRuleLimits() throws Exception {
+        var start = LocalDateTime.parse("2026-11-24T18:00");
+        when(watches.allRules()).thenReturn(List.of(
+                new WatchRuleView(12, CODE, null, 7, NOW, true, false, true,
+                        null, null, false, 1, "AEON", null, WatchPriceKind.TARGET),
+                new WatchRuleView(13, CODE, BigDecimal.TEN, null, NOW, true, false, true,
+                        null, null, false),
+                new WatchRuleView(14, CODE, BigDecimal.TEN, 7, NOW, true, false, true,
+                        null, null, false),
+                new WatchRuleView(15, CODE, null, null, NOW, true, false, true,
+                        "WEEKLY", start, false)));
+        when(targets.rules()).thenReturn(List.of(new ProductTargetService.RuleView(CODE, BigDecimal.TEN, true)));
+
+        var turn = tools.open(ENGLISH, CODE, null);
+        assertRejected(turn, "propose_alert", """
+                {"operation":"update","rule_id":"watch:12","target":12}
+                """, "Use packs, interval days, or retailer");
+        assertRejected(turn, "propose_alert", """
+                {"operation":"update","rule_id":"watch:13","interval_days":14}
+                """, "add or remove this interval");
+        assertRejected(turn, "propose_alert", """
+                {"operation":"update","rule_id":"watch:14","price_kind":"DROP_PERCENT"}
+                """, "separate scheduled watch rule");
+        assertRejected(turn, "propose_alert", """
+                {"operation":"update","rule_id":"watch:15","target":12}
+                """, "Save this pack to Wishlist");
+        assertRejected(turn, "propose_alert", """
+                {"operation":"update","rule_id":"target:MILK-2L","target":12,"repeat":"WEEKLY"}
+                """, "new target price");
     }
 
     @ParameterizedTest

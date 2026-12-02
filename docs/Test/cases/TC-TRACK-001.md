@@ -85,3 +85,16 @@ Tests use constructed imports and a local database. They do not contact the
 Consumer Council feed or prove current prices. There is no cloud collection or
 notification delivery while the app is closed. History is retained for 90 days
 in the local app.
+
+## HTTP and persistence checks
+
+Use the isolated H2 fixture in `TrackingServiceTest` and submit forms through
+MockMvc. The sample milk has four retailers. The live fixture lists one pack
+at HK$5.00, which qualifies for the legacy HK$6.00 target.
+
+| Input | Expected response and saved state |
+| --- | --- |
+| Blank, missing, new, and already saved product codes | Show a product to save only when it exists and is new. Report a missing product. |
+| Empty batch and two submissions with the same milk and a missing code | Reject the empty selection. Keep one Cart entry after both submissions and after removing milk from Wishlist. |
+| Unknown retailer, nonnumeric or missing tracking IDs, then valid starts and stops | Report input errors. A stopped period can have its history deleted. The four sample retailer periods can start and stop together. |
+| Legacy target, drop switch, read and snooze actions | Save and clear the target, turn the drop switch on and off, and save read and snooze times on the matching event. Report unknown IDs. |
