@@ -4,6 +4,7 @@
 
 - Release date: 25 November 2026
 - Git tag: `v0.0.2`
+- Submission status: Submitted release
 - Source commit: `806b268`
 - Project version: `0.0.1-SNAPSHOT`
 - Java: Temurin OpenJDK 21
@@ -34,6 +35,19 @@ Built from commit `806b268` using:
 ```
 
 The Maven build succeeded. All 347 tests passed, with 0 failures and 0 errors.
+
+## Smoke test
+
+The packaged JAR was restarted on 3 December 2026 on port 18082 from an
+isolated temporary working directory:
+
+```powershell
+java "-Dserver.port=18082" -jar "<absolute path to pricewatch-v0.0.2.jar>"
+```
+
+The server started cleanly and `http://127.0.0.1:18082/` returned HTTP 200.
+The SHA-256 of the tested JAR matched the checksum above. The process was then
+stopped.
 
 ## Run the application
 

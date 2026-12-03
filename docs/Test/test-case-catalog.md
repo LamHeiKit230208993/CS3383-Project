@@ -17,6 +17,7 @@ checked prices, pack choices and follow-ups, chat history, and send and reply re
 [TC-PERSONAL-001](cases/TC-PERSONAL-001.md) checks export, reset with and without an Ask session, rollback, and catalogue preservation.
 [TC-DATA-005](cases/TC-DATA-005.md) checks demo products in Wishlist, chronological price history, latest state, repeat loads without duplicate records, confirmation, and recorded price gaps.
 [TC-DATA-006](cases/TC-DATA-006.md) checks automatic refresh in Hong Kong, queue and state-write failures, recovery, and catalogue protection.
+[TC-PACKAGE-001](cases/TC-PACKAGE-001.md) checks ZIP extraction, bundled-runtime startup, HTTP readiness, and the local API-key configuration file.
 
 This index describes maintained checks. Use the [test strategy](strategy.md)
 for methods and planned coverage. Detailed steps and limits belong in

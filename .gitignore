@@ -7,5 +7,8 @@ target/
 *.class
 /data/
 
+# Local API credentials for jpackage app images
+/release/Pricewatch-*/config/application.properties
+
 # Optional browser test dependencies
 node_modules/

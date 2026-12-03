@@ -3,6 +3,8 @@
 ## Release details
 
 - Release date: 22 November 2026
+- Git tag: `v0.0.1`
+- Status: 22 November candidate retained as v0.0.1
 - Project version: `0.0.1-SNAPSHOT`
 - Commit: `be8c622`
 - Java: Temurin OpenJDK 21.0.12.1

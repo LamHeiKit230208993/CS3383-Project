@@ -9,7 +9,7 @@ A group project that uses Hong Kong price data to help people compare products, 
 | Run the app or its checks | [Setup guide](docs/SETUP.md) |
 | Understand the product and requirements | [Product description](docs/product-description.md), then [project scope](docs/project-scope.md) |
 | Check agreed technical safeguards | [Baseline decisions](docs/Plan/baseline-proposal.md) |
-| Understand the application | [System design guide](docs/guide/system-guide.html), [OO patterns](docs/guide/oo-patterns.html), and [UML index](docs/diagrams/README.md) |
+| Understand the application | [System field guide](docs/guide/PROJECT-GUIDE.html), [Design principles and patterns](docs/guide/DESIGN-PRINCIPLES.html), and [UML index](docs/diagrams/README.md) |
 | Find a feature or its completion checks | [Job and feature index](docs/Plan/features.md) |
 | Maintain Alerts or daily refresh | [Alerts and refresh implementation](docs/implementation-alerts.md) |
 | Check data limits | [Feasibility review](docs/feasibility-review-simple.md) and [source inspection](docs/Plan/data-sample-review.md) |
@@ -23,8 +23,26 @@ evidence, not current implementation guidance.
 Market Desk provides catalogue import, price comparison, Cart, Wishlist,
 unified Alerts, Ask, list sharing, an offline checklist, and display and
 personal data settings. See the
-[release summary](release/summary.md) and [dated test results](docs/Test/history.md).
+[v0.0.2 release summary](release/summary-v0.0.2.md), the
+[v0.0.3 Windows package summary](release/summary-v0.0.3.md), and
+[dated test results](docs/Test/history.md).
 The [project scope](docs/project-scope.md) records agreed feature decisions.
+
+### Run the Windows release
+
+The [v0.0.3 Windows ZIP release](https://github.com/LamHeiKit230208993/CS3383-Project/releases/download/v0.0.3/pricewatch-v0.0.3-windows-x64.zip)
+bundles Java 21, so a separate Java installation is not needed. Extract it to
+a writable folder, then open PowerShell in that folder and run:
+
+```powershell
+.\Pricewatch.exe
+```
+
+Open `http://localhost:8080` in a browser. To enable Ask, set
+`DEEPSEEK_API_KEY_SKU` in `config\application.properties` before launching.
+The key is optional; keep the file private and do not share the ZIP after
+adding a real key. See the package's `README.txt` for full steps. This is a
+Windows x64 package, not a standalone JAR or a Windows installer.
 
 ## Share the plan with teammates
 

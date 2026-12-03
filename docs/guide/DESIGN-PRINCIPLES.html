@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A source-backed interactive audit of design principles and patterns applied in the Market Desk main-latest codebase.">
+  <title>Market Desk · Design Principles Audit</title>
+  <style>
+    :root {
+      --bg: #eef1ed;
+      --bg-deep: #dfe5df;
+      --surface: #fbfcf8;
+      --surface-2: #f2f5f0;
+      --ink: #14231c;
+      --ink-2: #3e5047;
+      --muted: #6b7a72;
+      --line: #cbd4cd;
+      --line-strong: #94a79a;
+      --green: #0d6c4f;
+      --green-deep: #074b38;
+      --green-soft: #deeee6;
+      --lime: #b6d83d;
+      --blue: #326e96;
+      --blue-soft: #e3eef5;
+      --amber: #b56b0d;
+      --amber-soft: #f7ead4;
+      --red: #a84438;
+      --red-soft: #f5e1de;
+      --shadow: 0 16px 40px -28px rgba(20, 35, 28, .5);
+      --radius: 10px;
+      --side: 244px;
+      --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    html[data-theme="night"] {
+      --bg: #0d1512;
+      --bg-deep: #121e18;
+      --surface: #16231d;
+      --surface-2: #1a2a23;
+      --ink: #eff5f0;
+      --ink-2: #c4d2c9;
+      --muted: #92a49a;
+      --line: #304139;
+      --line-strong: #52675b;
+      --green: #72c7a5;
+      --green-deep: #b5ead2;
+      --green-soft: #1a3429;
+      --lime: #b6d83d;
+      --blue: #82b6d8;
+      --blue-soft: #182b38;
+      --amber: #e0a857;
+      --amber-soft: #322718;
+      --red: #df8a7c;
+      --red-soft: #34221e;
+      --shadow: 0 20px 46px -28px rgba(0, 0, 0, .9);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 22px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(13, 108, 79, .035) 1px, transparent 1px),
+        linear-gradient(rgba(13, 108, 79, .035) 1px, transparent 1px),
+        var(--bg);
+      background-size: 26px 26px;
+      font: 16px/1.62 var(--sans);
+      text-rendering: optimizeLegibility;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    a { color: var(--green); text-underline-offset: 3px; }
+    code, .mono { font-family: var(--mono); font-size: .84em; }
+    code {
+      padding: .08em .32em;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: var(--surface-2);
+    }
+    h1, h2, h3, h4, p { margin-top: 0; }
+    h1, h2, h3, h4 { font-family: var(--serif); letter-spacing: -.025em; line-height: 1.08; }
+    h1 { margin-bottom: 18px; font-size: clamp(44px, 6.5vw, 86px); }
+    h2 { margin-bottom: 10px; font-size: clamp(30px, 4vw, 48px); }
+    h3 { margin-bottom: 8px; font-size: 25px; }
+    h4 { margin-bottom: 7px; font-size: 18px; }
+    :focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+
+    .skip {
+      position: fixed;
+      z-index: 100;
+      top: 12px;
+      left: 12px;
+      padding: 9px 14px;
+      color: var(--surface);
+      background: var(--green);
+      transform: translateY(-160%);
+    }
+    .skip:focus { transform: none; }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--side);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 26px 20px;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      border-right: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      color: var(--surface);
+      background: var(--green);
+      border-radius: 9px;
+      font: italic 29px/1 var(--serif);
+      box-shadow: inset -5px -5px 0 rgba(0, 0, 0, .08);
+    }
+    .brand strong { display: block; font-family: var(--serif); font-size: 20px; }
+    .brand small {
+      display: block;
+      color: var(--muted);
+      font: 700 9px/1.3 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .nav-label {
+      margin: 8px 9px -8px;
+      color: var(--muted);
+      font: 700 9px/1 var(--mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .side-nav { display: flex; flex-direction: column; gap: 3px; }
+    .side-nav a {
+      display: grid;
+      grid-template-columns: 26px 1fr;
+      gap: 8px;
+      padding: 9px 10px;
+      color: var(--ink-2);
+      border-left: 2px solid transparent;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    .side-nav a:hover { background: var(--surface-2); }
+    .side-nav a.active {
+      color: var(--green);
+      background: var(--green-soft);
+      border-left-color: var(--green);
+      font-weight: 700;
+    }
+    .side-nav span:first-child { color: var(--muted); font: 11px/1.7 var(--mono); }
+    .side-spacer { flex: 1; }
+    .theme {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .theme-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--lime); }
+    .side-note { margin: 0; color: var(--muted); font-size: 11px; }
+
+    .page { margin-left: var(--side); }
+    .shell { width: min(1180px, calc(100% - 56px)); margin: 0 auto; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, .65fr);
+      gap: 38px;
+      align-items: end;
+      min-height: 640px;
+      padding: 70px 0 54px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      margin-bottom: 9px;
+      color: var(--green);
+      font: 700 10px/1.4 var(--mono);
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+    .hero h1 em { color: var(--green); font-weight: 500; }
+    .lede { max-width: 760px; color: var(--ink-2); font-size: clamp(18px, 2vw, 22px); }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink-2);
+      font: 700 10px/1 var(--mono);
+      letter-spacing: .03em;
+    }
+    .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .verdict {
+      position: relative;
+      padding: 28px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .verdict::after {
+      content: "";
+      position: absolute;
+      right: -42px;
+      top: -42px;
+      width: 140px;
+      height: 140px;
+      border: 18px solid var(--green-soft);
+      border-radius: 50%;
+    }
+    .verdict-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      color: var(--muted);
+      font: 700 10px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .verdict h2 { position: relative; z-index: 1; max-width: 430px; margin-bottom: 14px; font-size: 36px; }
+    .verdict p { position: relative; z-index: 1; margin-bottom: 18px; color: var(--ink-2); }
+    .meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .meter span { min-height: 8px; border-radius: 2px; background: var(--line); }
+    .meter .on { background: var(--green); }
+    .meter .framework { background: var(--blue); }
+    .meter .adapted { background: var(--amber); }
+    .meter-labels { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font: 10px/1.2 var(--mono); }
+
+    .section { padding: 74px 0 12px; }
+    .section-head {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+      margin-bottom: 28px;
+    }
+    .section-no {
+      display: grid;
+      width: 54px;
+      height: 54px;
+      place-items: center;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      color: var(--green);
+      font: 700 13px/1 var(--mono);
+    }
+    .section-intro { max-width: 810px; color: var(--ink-2); font-size: 18px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .stat { min-height: 128px; padding: 23px; border-right: 1px solid var(--line); }
+    .stat:last-child { border-right: 0; }
+    .stat strong { display: block; color: var(--green); font: 700 38px/1 var(--serif); }
+    .stat span { display: block; margin-top: 10px; color: var(--ink-2); font-size: 13px; }
+    .method {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .method article {
+      padding: 20px;
+      border-top: 3px solid var(--green);
+      background: var(--surface-2);
+    }
+    .method article:nth-child(2) { border-color: var(--blue); }
+    .method article:nth-child(3) { border-color: var(--amber); }
+    .method h3 { font-size: 20px; }
+    .method p { margin-bottom: 0; color: var(--ink-2); font-size: 13px; }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(270px, .55fr);
+      gap: 18px;
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 13px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 13px; }
+    th { color: var(--muted); background: var(--surface-2); font: 700 10px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    .score {
+      display: inline-block;
+      min-width: 70px;
+      padding: 4px 7px;
+      border-radius: 999px;
+      text-align: center;
+      font: 700 10px/1 var(--mono);
+      text-transform: uppercase;
+    }
+    .score.strong { color: var(--green); background: var(--green-soft); }
+    .score.partial { color: var(--amber); background: var(--amber-soft); }
+    .score.na { color: var(--muted); background: var(--surface-2); }
+    .score-notes {
+      padding: 23px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .score-notes h3 { font-size: 24px; }
+    .score-notes ul { margin: 0; padding-left: 19px; color: var(--ink-2); }
+    .score-notes li { margin: 8px 0; }
+
+    .explorer-bar {
+      position: sticky;
+      top: 0;
+      z-index: 12;
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) auto auto;
+      gap: 10px;
+      align-items: center;
+      margin: 0 0 14px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      box-shadow: 0 8px 24px -20px rgba(0, 0, 0, .8);
+      backdrop-filter: blur(14px);
+    }
+    .search {
+      width: 100%;
+      padding: 10px 13px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      color: var(--ink);
+      background: var(--surface);
+    }
+    .filters, .explorer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter, .quiet-button {
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--ink-2);
+      background: var(--surface);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .filter[aria-pressed="true"], .quiet-button:hover { color: var(--surface); background: var(--green); border-color: var(--green); }
+    .result-count { margin: 0 2px 15px; color: var(--muted); font: 11px/1.4 var(--mono); }
+
+    .finding-list { display: grid; gap: 14px; }
+    .finding {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .finding[hidden] { display: none; }
+    .finding summary {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) auto auto;
+      gap: 14px;
+      align-items: center;
+      padding: 17px 19px;
+      list-style: none;
+      cursor: pointer;
+    }
+    .finding summary::-webkit-details-marker { display: none; }
+    .finding summary:hover { background: var(--surface-2); }
+    .finding[open] summary { border-bottom: 1px solid var(--line); background: var(--green-soft); }
+    .finding-no {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      color: var(--green);
+      font: 700 11px/1 var(--mono);
+    }
+    .finding-title h3 { margin: 0; font-size: 24px; }
+    .finding-title p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .badge {
+      padding: 5px 8px;
+      border-radius: 999px;
+      font: 700 9px/1 var(--mono);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .badge.strong { color: var(--green); background: var(--green-soft); }
+    .badge.framework { color: var(--blue); background: var(--blue-soft); }
+    .badge.partial { color: var(--amber); background: var(--amber-soft); }
+    .chevron { color: var(--green); font-size: 22px; transition: transform .18s ease; }
+    .finding[open] .chevron { transform: rotate(45deg); }
+    .finding-body {
+      display: grid;
+      grid-template-columns: minmax(280px, .78fr) minmax(390px, 1.22fr);
+      gap: 20px;
+      padding: 22px;
+    }
+    .finding-copy > p { color: var(--ink-2); }
+    .evidence-list { margin: 10px 0 16px; padding-left: 19px; color: var(--ink-2); font-size: 13px; }
+    .evidence-list li { margin: 7px 0; }
+    .callout {
+      margin: 15px 0;
+      padding: 11px 13px;
+      border-left: 3px solid var(--amber);
+      background: var(--amber-soft);
+      color: var(--ink-2);
+      font-size: 12px;
+    }
+    .benefit {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .benefit div { padding: 11px; border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; }
+    .benefit b { display: block; margin-bottom: 4px; color: var(--green); font: 700 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .sources { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 14px; }
+    .source {
+      padding: 5px 7px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      color: var(--ink-2);
+      background: var(--surface-2);
+      font: 10px/1.2 var(--mono);
+      text-decoration: none;
+    }
+    .source:hover { color: var(--green); border-color: var(--green); }
+    .uml {
+      margin: 0;
+      align-self: start;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .uml header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .uml header span { color: var(--muted); font: 700 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .expand-diagram {
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .uml svg { display: block; width: 100%; height: auto; color: var(--ink-2); }
+    .uml .node { fill: var(--surface); stroke: var(--green); stroke-width: 1.5; }
+    .uml .node.blue { stroke: var(--blue); }
+    .uml .node.amber { stroke: var(--amber); }
+    .uml .node.red { stroke: var(--red); }
+    .uml .interface { fill: var(--surface); stroke: var(--blue); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .uml .external { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 1.5; }
+    .uml .title { fill: var(--ink); font: 700 13px var(--sans); }
+    .uml .text { fill: var(--ink-2); font: 11.5px var(--sans); }
+    .uml .small { fill: var(--muted); font: 10px var(--mono); }
+    .uml .label { fill: var(--green); font: 700 10px var(--mono); }
+    .uml .arrow { fill: none; stroke: currentColor; stroke-width: 1.5; }
+    .uml .dash { stroke-dasharray: 6 4; }
+    .uml .state { fill: var(--surface); stroke: var(--green); stroke-width: 1.5; }
+    .uml .database { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+    .uml figcaption { padding: 10px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+
+    .limits {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .limit {
+      padding: 20px;
+      border: 1px dashed var(--line-strong);
+      background: color-mix(in srgb, var(--surface) 76%, transparent);
+    }
+    .limit h3 { font-size: 21px; }
+    .limit p { margin: 0; color: var(--ink-2); font-size: 13px; }
+    .limit .why { display: block; margin-top: 8px; color: var(--red); font: 700 10px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+
+    .audit-footer {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      margin: 70px 0 0;
+      padding: 26px 0 42px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .audit-footer a { font-weight: 700; }
+
+    dialog {
+      width: min(1100px, calc(100vw - 40px));
+      max-height: calc(100vh - 40px);
+      padding: 0;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      color: var(--ink);
+      background: var(--surface);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, .55);
+    }
+    dialog::backdrop { background: rgba(4, 12, 9, .72); backdrop-filter: blur(5px); }
+    .dialog-head {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .dialog-head strong { font-family: var(--serif); }
+    .dialog-close {
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2);
+    }
+    .dialog-content { padding: 18px; overflow: auto; }
+    .dialog-content svg { display: block; width: 100%; min-width: 760px; height: auto; }
+    .dialog-content .node { fill: var(--surface); stroke: var(--green); stroke-width: 1.5; }
+    .dialog-content .node.blue { stroke: var(--blue); }
+    .dialog-content .node.amber { stroke: var(--amber); }
+    .dialog-content .node.red { stroke: var(--red); }
+    .dialog-content .interface { fill: var(--surface); stroke: var(--blue); stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .dialog-content .external { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 1.5; }
+    .dialog-content .title { fill: var(--ink); font: 700 13px var(--sans); }
+    .dialog-content .text { fill: var(--ink-2); font: 11.5px var(--sans); }
+    .dialog-content .small { fill: var(--muted); font: 10px var(--mono); }
+    .dialog-content .label { fill: var(--green); font: 700 10px var(--mono); }
+    .dialog-content .arrow { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
+    .dialog-content .dash { stroke-dasharray: 6 4; }
+    .dialog-content .state { fill: var(--surface); stroke: var(--green); stroke-width: 1.5; }
+    .dialog-content .database { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+
+    .empty {
+      padding: 34px;
+      border: 1px dashed var(--line-strong);
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 1120px) {
+      .hero { grid-template-columns: 1fr; min-height: auto; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .score-grid, .finding-body { grid-template-columns: 1fr; }
+      .explorer-bar { grid-template-columns: 1fr; }
+      .finding summary { grid-template-columns: 42px minmax(0, 1fr) auto; }
+      .finding summary .badge { display: none; }
+    }
+    @media (max-width: 760px) {
+      :root { --side: 0px; }
+      .sidebar { position: static; width: 100%; padding: 14px 18px; }
+      .side-nav, .side-note, .nav-label, .side-spacer { display: none; }
+      .brand { justify-content: space-between; }
+      .theme { width: auto; margin-top: -57px; margin-left: auto; }
+      .page { margin-left: 0; }
+      .shell { width: min(100% - 28px, 1180px); }
+      .hero { padding-top: 46px; }
+      .section { padding-top: 54px; }
+      .section-head { grid-template-columns: 1fr; gap: 10px; }
+      .section-no { width: 44px; height: 44px; }
+      .stats, .method, .limits, .benefit { grid-template-columns: 1fr; }
+      .stat { border-right: 0; border-bottom: 1px solid var(--line); }
+      .stat:last-child { border-bottom: 0; }
+      .score-grid { gap: 12px; }
+      .finding summary { padding: 14px; }
+      .finding-title h3 { font-size: 20px; }
+      .finding-body { padding: 14px; }
+      .explorer-actions { width: 100%; }
+      .audit-footer { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .finding { transition: border-color .15s ease, transform .15s ease; }
+      .finding:hover { border-color: var(--line-strong); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#audit">Skip to the audit</a>
+  <aside class="sidebar" aria-label="Audit navigation">
+    <a class="brand" href="#top" aria-label="Back to top">
+      <span class="brand-mark" aria-hidden="true">m.</span>
+      <span><strong>market desk</strong><small>Design audit · main latest</small></span>
+    </a>
+    <p class="nav-label">On this page</p>
+    <nav class="side-nav" id="side-nav">
+      <a href="#overview"><span>01</span><span>Audit verdict</span></a>
+      <a href="#solid"><span>02</span><span>SOLID check</span></a>
+      <a href="#evidence"><span>03</span><span>Applied designs</span></a>
+      <a href="#not-found"><span>04</span><span>Not established</span></a>
+      <a href="#method"><span>05</span><span>Method &amp; sources</span></a>
+    </nav>
+    <div class="side-spacer"></div>
+    <button class="theme" id="theme-toggle" type="button" aria-pressed="false">
+      <span id="theme-label">Night blueprint</span><span class="theme-dot" aria-hidden="true"></span>
+    </button>
+    <p class="side-note">Evidence is linked to the current source tree. No network resources are required.</p>
+  </aside>
+
+  <div class="page" id="top">
+    <main class="shell" id="audit">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Main latest · source-backed design review</p>
+          <h1>Principles in the code,<br><em>not just labels on a slide.</em></h1>
+          <p class="lede">Market Desk applies several real architecture patterns and design principles. This guide shows the evidence, the UML shape of each application, and the point where a familiar name would become an overclaim.</p>
+          <div class="hero-meta" aria-label="Audit scope">
+            <span class="pill">97 production Java files</span>
+            <span class="pill">35 Java test classes</span>
+            <span class="pill">17 repository interfaces</span>
+            <span class="pill">11 MVC web components</span>
+          </div>
+        </div>
+        <aside class="verdict" aria-label="Overall verdict">
+          <div class="verdict-label"><span>Audit verdict</span><span>24 Nov 2026</span></div>
+          <h2>Yes. Mostly pragmatic architecture, not pattern theatre.</h2>
+          <p>The strongest work is in separation of concerns, repository boundaries, dependency injection, immutable read models, and transactional consistency. Several GoF names appear only as adaptations or Spring extension points.</p>
+          <div class="meter" aria-label="Twelve audited applications: seven strong, three framework-backed, two partial">
+            <span class="on"></span><span class="on"></span><span class="on"></span>
+            <span class="on"></span><span class="on"></span><span class="on"></span>
+            <span class="on"></span><span class="framework"></span><span class="framework"></span>
+            <span class="framework"></span><span class="adapted"></span><span class="adapted"></span>
+          </div>
+          <div class="meter-labels"><span>12 audited applications</span><span>7 direct · 3 framework · 2 partial</span></div>
+        </aside>
+      </header>
+
+      <section class="section" id="overview">
+        <div class="section-head">
+          <div class="section-no">01</div>
+          <div>
+            <p class="eyebrow">Audit verdict</p>
+            <h2>A good design is visible in its boundaries.</h2>
+            <p class="section-intro">The code has a clear request-to-storage pipeline and keeps sensitive work behind application services. The key restraint is that Spring participates in several “patterns”; not every framework hook is a hand-written GoF pattern.</p>
+          </div>
+        </div>
+
+        <div class="stats" aria-label="Evidence totals">
+          <div class="stat"><strong>7</strong><span>directly evidenced designs with concrete source roles</span></div>
+          <div class="stat"><strong>3</strong><span>framework-backed patterns or lifecycle extension points</span></div>
+          <div class="stat"><strong>2</strong><span>adapted structures that are useful but not canonical patterns</span></div>
+          <div class="stat"><strong>5</strong><span>SOLID questions assessed separately rather than claimed wholesale</span></div>
+        </div>
+        <div class="method" aria-label="Confidence scale">
+          <article><h3>Strong</h3><p>A code structure, responsibility split, or invariant directly supports the named design.</p></article>
+          <article><h3>Framework-backed</h3><p>The application implements a documented Spring extension point such as a filter hook or event listener.</p></article>
+          <article><h3>Partial</h3><p>The shape is present and useful, but canonical pattern features or complete dependency inversion are missing.</p></article>
+        </div>
+      </section>
+
+      <section class="section" id="solid">
+        <div class="section-head">
+          <div class="section-no">02</div>
+          <div>
+            <p class="eyebrow">SOLID check</p>
+            <h2>Applied unevenly, for practical reasons.</h2>
+            <p class="section-intro">The code does not advertise SOLID as a target. This matrix reports what can be defended from the current shape rather than awarding every letter.</p>
+          </div>
+        </div>
+        <div class="score-grid">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Principle</th><th>Assessment</th><th>Evidence</th><th>Main limit</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>S</strong> · Single Responsibility</td>
+                  <td><span class="score partial">Mostly</span></td>
+                  <td>Package-level slices and focused services own catalog, budget, tracking, and notification rules.</td>
+                  <td><code>HelloController</code> and <code>AskShoppingTools</code> are intentionally broad orchestrators.</td>
+                </tr>
+                <tr>
+                  <td><strong>O</strong> · Open / Closed</td>
+                  <td><span class="score partial">Partial</span></td>
+                  <td>Spring interfaces allow new locale and filter behavior without changing the framework.</td>
+                  <td>Application dispatch still uses switch statements and concrete classes; adding a rule kind changes existing code.</td>
+                </tr>
+                <tr>
+                  <td><strong>L</strong> · Liskov Substitution</td>
+                  <td><span class="score na">Not clear</span></td>
+                  <td>No meaningful application-defined subtype family is present to test as a substitution contract.</td>
+                  <td>Framework implementation is not enough evidence of deliberate LSP.</td>
+                </tr>
+                <tr>
+                  <td><strong>I</strong> · Interface Segregation</td>
+                  <td><span class="score partial">Partial</span></td>
+                  <td>Repository interfaces expose task-relevant queries and Ask exposes small tool schemas.</td>
+                  <td>Domain services are consumed as broad concrete classes rather than role interfaces.</td>
+                </tr>
+                <tr>
+                  <td><strong>D</strong> · Dependency Inversion</td>
+                  <td><span class="score partial">Partial</span></td>
+                  <td>Services depend on repository abstractions, Spring-injected objects, and an abstract <code>Clock</code>.</td>
+                  <td>Services and external gateways are concrete dependencies. This is layered architecture, not full hexagonal architecture.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <aside class="score-notes">
+            <p class="eyebrow">Design interpretation</p>
+            <h3>The monolith is the decision.</h3>
+            <ul>
+              <li>One local user removes authentication, tenancy, and distributed coordination.</li>
+              <li>One process lets services collaborate directly while repositories remain the storage boundary.</li>
+              <li>External protocols and framework lifecycles are the places where adapters and interfaces matter most.</li>
+              <li>Calling every Spring bean a singleton or every service a Strategy would obscure rather than explain the design.</li>
+            </ul>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section" id="evidence">
+        <div class="section-head">
+          <div class="section-no">03</div>
+          <div>
+            <p class="eyebrow">Applied principles and patterns</p>
+            <h2>Open a finding. Follow the evidence.</h2>
+            <p class="section-intro">Each card explains what is applied, shows a UML view, and states the boundary where the resemblance ends.</p>
+          </div>
+        </div>
+
+        <div class="explorer-bar" role="search">
+          <label>
+            <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search audit findings</span>
+            <input class="search" id="finding-search" type="search" placeholder="Search class, principle, pattern, or limit...">
+          </label>
+          <div class="filters" role="group" aria-label="Filter findings">
+            <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="filter" type="button" data-filter="principle" aria-pressed="false">Principles</button>
+            <button class="filter" type="button" data-filter="pattern" aria-pressed="false">Patterns</button>
+            <button class="filter" type="button" data-filter="framework" aria-pressed="false">Framework</button>
+            <button class="filter" type="button" data-filter="partial" aria-pressed="false">Partial</button>
+          </div>
+          <div class="explorer-actions">
+            <button class="quiet-button" id="open-all" type="button">Open all</button>
+            <button class="quiet-button" id="close-all" type="button">Close all</button>
+          </div>
+        </div>
+        <p class="result-count" id="result-count" aria-live="polite">12 findings</p>
+
+        <div class="finding-list" id="finding-list">
+          <article class="finding" data-kind="principle pattern strong" data-search="separation concerns layered architecture mvc controller service repository thymeleaf hello tracking">
+            <details open>
+              <summary>
+                <span class="finding-no">01</span>
+                <span class="finding-title"><h3>Layered architecture and separation of concerns</h3><p>Spring MVC · feature services · Spring Data · Thymeleaf</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied principle:</strong> a browser request crosses explicit responsibilities instead of one class owning transport, rules, and persistence.</p>
+                  <ul class="evidence-list">
+                    <li>Controllers bind request parameters, call services, and choose a view or redirect.</li>
+                    <li>Services own feature workflows and transaction boundaries.</li>
+                    <li>Repositories describe persistence queries; Thymeleaf renders view data.</li>
+                    <li>Feature packages keep catalog, shopping, tracking, and notifications locally cohesive.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Changes usually stay inside one layer and one feature slice.</div><div><b>Boundary</b>Some orchestrators are broad: <code>HelloController</code> and <code>AskShoppingTools</code> coordinate many features.</div></div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/HelloController.java">HelloController.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/CatalogService.java">CatalogService.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/repository/ProductRepository.java">ProductRepository.java</a>
+                    <a class="source" href="src/main/resources/templates/market-desk.html">market-desk.html</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · component collaboration</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 340" role="img" aria-labelledby="uml-01-title">
+                    <title id="uml-01-title">Browser to MVC controller, service, repository, and H2 layers</title>
+                    <defs><marker id="arrow-01" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="20" y="28" width="130" height="62" rx="5"/><text class="title" x="85" y="53" text-anchor="middle">Browser</text><text class="small" x="85" y="74" text-anchor="middle">HTML · JS</text>
+                    <rect class="node" x="208" y="28" width="152" height="62" rx="5"/><text class="title" x="284" y="52" text-anchor="middle">HelloController</text><text class="small" x="284" y="74" text-anchor="middle">&lt;&lt;MVC controller&gt;&gt;</text>
+                    <rect class="node blue" x="420" y="28" width="150" height="62" rx="5"/><text class="title" x="495" y="52" text-anchor="middle">CatalogService</text><text class="small" x="495" y="74" text-anchor="middle">&lt;&lt;service&gt;&gt;</text>
+                    <rect class="interface" x="420" y="145" width="150" height="62" rx="5"/><text class="title" x="495" y="169" text-anchor="middle">ProductRepository</text><text class="small" x="495" y="191" text-anchor="middle">&lt;&lt;interface&gt;&gt;</text>
+                    <path class="database" d="M450 272 C450 260 540 260 540 272 V310 C540 322 450 322 450 310 Z"/><ellipse class="database" cx="495" cy="272" rx="45" ry="11"/><text class="title" x="495" y="300" text-anchor="middle">H2 file</text>
+                    <rect class="node amber" x="208" y="145" width="152" height="62" rx="5"/><text class="title" x="284" y="169" text-anchor="middle">market-desk</text><text class="small" x="284" y="191" text-anchor="middle">Thymeleaf view</text>
+                    <path class="arrow" marker-end="url(#arrow-01)" d="M150 59 H208"/><path class="arrow" marker-end="url(#arrow-01)" d="M360 59 H420"/>
+                    <path class="arrow" marker-end="url(#arrow-01)" d="M495 90 V145"/><path class="arrow" marker-end="url(#arrow-01)" d="M495 207 V260"/>
+                    <path class="arrow dash" marker-end="url(#arrow-01)" d="M284 90 V145"/>
+                    <path class="arrow dash" marker-end="url(#arrow-01)" d="M208 176 H150 V90"/>
+                    <text class="label" x="160" y="48">HTTP</text><text class="label" x="370" y="48">call</text><text class="label" x="510" y="126">query API</text><text class="label" x="300" y="130">model</text><text class="label" x="155" y="137">render</text>
+                  </svg>
+                  <figcaption>Concrete route example: GET / and product comparison flow across the MVC, service, repository, and view boundaries.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern strong" data-search="repository persistence spring data jpa interface dependency inversion product shopping tracking alert">
+            <details>
+              <summary>
+                <span class="finding-no">02</span>
+                <span class="finding-title"><h3>Repository pattern at the persistence boundary</h3><p>Domain-oriented queries behind Spring Data interfaces</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied pattern:</strong> services ask repository interfaces for aggregates and queries instead of constructing SQL or calling JDBC directly.</p>
+                  <ul class="evidence-list">
+                    <li><code>ProductRepository</code>, <code>WatchRuleRepository</code>, and 15 other interfaces extend <code>JpaRepository</code>.</li>
+                    <li>Named methods such as <code>findWithListingsByCode</code> express application intent.</li>
+                    <li>Locking, entity graphs, and projections stay close to persistence definitions.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Services can be unit tested with repository contracts and do not repeat query mechanics.</div><div><b>Boundary</b>JPA entities still belong to the same application model; this is not a storage-agnostic domain.</div></div>
+                  <div class="callout">This is concrete evidence for the D in SOLID at the persistence edge. It does not prove full Dependency Inversion across every service-to-service call.</div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/repository/ProductRepository.java">ProductRepository.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/CatalogService.java">CatalogService.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/notifications/repository/WatchRuleRepository.java">WatchRuleRepository.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · class dependencies</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 330" role="img" aria-labelledby="uml-02-title">
+                    <title id="uml-02-title">CatalogService depends on ProductRepository, which specializes JpaRepository</title>
+                    <defs><marker id="arrow-02" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="28" y="119" width="172" height="85" rx="5"/><line class="arrow" x1="28" y1="154" x2="200" y2="154"/><text class="title" x="114" y="143" text-anchor="middle">CatalogService</text><text class="small" x="40" y="178">search()</text><text class="small" x="40" y="194">readProductSnapshot()</text>
+                    <rect class="interface" x="270" y="107" width="196" height="109" rx="5"/><line class="arrow" x1="270" y1="149" x2="466" y2="149"/><text class="title" x="368" y="130" text-anchor="middle">&lt;&lt;interface&gt;&gt;</text><text class="title" x="368" y="145" text-anchor="middle">ProductRepository</text><text class="small" x="283" y="174">findAllByActiveTrue()</text><text class="small" x="283" y="193">findLockedByCode()</text>
+                    <rect class="node blue" x="515" y="107" width="140" height="109" rx="5"/><line class="arrow" x1="515" y1="149" x2="655" y2="149"/><text class="title" x="585" y="130" text-anchor="middle">&lt;&lt;Spring&gt;&gt;</text><text class="title" x="585" y="145" text-anchor="middle">JpaRepository</text><text class="small" x="528" y="174">save() · findAll()</text><text class="small" x="528" y="193">delete() · flush()</text>
+                    <rect class="node amber" x="274" y="255" width="188" height="55" rx="5"/><text class="title" x="368" y="279" text-anchor="middle">ProductEntity</text><text class="small" x="368" y="298" text-anchor="middle">JPA aggregate</text>
+                    <path class="arrow" marker-end="url(#arrow-02)" d="M200 161 H270"/><path class="arrow dash" marker-end="url(#arrow-02)" d="M466 161 H515"/>
+                    <path class="arrow dash" marker-end="url(#arrow-02)" d="M368 216 V255"/>
+                    <text class="label" x="210" y="148">uses</text><text class="label" x="473" y="148">extends</text><text class="label" x="384" y="239">manages</text>
+                    <text class="small" x="28" y="48">Dependency points toward an interface;</text><text class="small" x="28" y="65">the implementation is supplied by Spring Data.</text>
+                  </svg>
+                  <figcaption>The service depends on a repository contract; Spring Data supplies the database implementation.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern strong" data-search="dependency injection inversion control ioc constructor spring clock test seam">
+            <details>
+              <summary>
+                <span class="finding-no">03</span>
+                <span class="finding-title"><h3>Dependency injection and Inversion of Control</h3><p>Constructor wiring, replaceable time, and test seams</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied principle:</strong> objects receive collaborators; they do not construct their repositories, clocks, services, or framework clients.</p>
+                  <ul class="evidence-list">
+                    <li>Spring components, services, and controllers use constructor injection.</li>
+                    <li><code>Clock</code> is injected as an abstraction and replaced by a mutable test clock.</li>
+                    <li>Mockito tests replace collaborators such as the external source client and chat provider.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Lifecycle, wiring, and time are controllable from outside the behavior.</div><div><b>Boundary</b>IoC is strong, but many injected types are concrete application classes.</div></div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/AppClockConfiguration.java">AppClockConfiguration.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/DailyCatalogueRefresh.java">DailyCatalogueRefresh.java</a>
+                    <a class="source" href="src/test/java/com/pricewatch/catalog/DailyCatalogueRefreshTest.java">DailyCatalogueRefreshTest.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · component wiring</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 340" role="img" aria-labelledby="uml-03-title">
+                    <title id="uml-03-title">Spring injects Clock, repositories, and source client into DailyCatalogueRefresh</title>
+                    <defs><marker id="arrow-03" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node blue" x="247" y="24" width="186" height="68" rx="5"/><text class="title" x="340" y="52" text-anchor="middle">Spring IoC container</text><text class="small" x="340" y="72" text-anchor="middle">creates beans &amp; graph</text>
+                    <rect class="node" x="246" y="145" width="188" height="82" rx="5"/><text class="title" x="340" y="171" text-anchor="middle">DailyCatalogueRefresh</text><text class="small" x="340" y="193" text-anchor="middle">constructor(CatalogService,</text><text class="small" x="340" y="211" text-anchor="middle">Repository, Clock, Executor)</text>
+                    <rect class="node amber" x="22" y="274" width="158" height="48" rx="5"/><text class="title" x="101" y="304" text-anchor="middle">CatalogService</text>
+                    <rect class="node amber" x="194" y="274" width="158" height="48" rx="5"/><text class="title" x="273" y="304" text-anchor="middle">DailyStateRepository</text>
+                    <rect class="node amber" x="366" y="274" width="128" height="48" rx="5"/><text class="title" x="430" y="304" text-anchor="middle">Clock</text>
+                    <rect class="node amber" x="508" y="274" width="148" height="48" rx="5"/><text class="title" x="582" y="304" text-anchor="middle">TaskExecutor</text>
+                    <path class="arrow dash" marker-end="url(#arrow-03)" d="M340 92 V145"/>
+                    <path class="arrow dash" marker-end="url(#arrow-03)" d="M310 92 C250 110 101 150 101 274"/>
+                    <path class="arrow dash" marker-end="url(#arrow-03)" d="M325 92 C300 118 273 200 273 274"/>
+                    <path class="arrow dash" marker-end="url(#arrow-03)" d="M355 92 C380 120 430 205 430 274"/>
+                    <path class="arrow dash" marker-end="url(#arrow-03)" d="M370 92 C440 115 582 170 582 274"/>
+                    <text class="label" x="350" y="124">inject graph</text>
+                  </svg>
+                  <figcaption>Constructor dependencies are the stable seam; the Spring test swaps the real UTC clock for a mutable clock.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern strong" data-search="adapter gateway external api consumer council deepseek http protocol boundary">
+            <details>
+              <summary>
+                <span class="finding-no">04</span>
+                <span class="finding-title"><h3>Gateway / Adapter at external-system edges</h3><p>HTTP protocols translated into local Java operations</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied pattern:</strong> remote wire protocols, limits, timeouts, and response parsing are contained in two gateway objects.</p>
+                  <ul class="evidence-list">
+                    <li><code>ConsumerCouncilSourceClient</code> exposes <code>fetch()</code> and hides the price-feed HTTP response.</li>
+                    <li><code>DeepSeekChatClient</code> exposes <code>reply()</code> and contains tool-round, timeout, and response-size rules.</li>
+                    <li>Callers receive bytes or an answer instead of handling URLs, headers, and API envelopes.</li>
+                  </ul>
+                  <div class="callout"><strong>Accuracy note:</strong> this is a clear Gateway shape. It is not a full ports-and-adapters architecture because callers depend on concrete client classes rather than application-owned interfaces.</div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/importer/ConsumerCouncilSourceClient.java">ConsumerCouncilSourceClient.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/web/DeepSeekChatClient.java">DeepSeekChatClient.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/CatalogService.java">CatalogService.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · component adapters</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 335" role="img" aria-labelledby="uml-04-title">
+                    <title id="uml-04-title">Application services use concrete gateway adapters to reach external systems</title>
+                    <defs><marker id="arrow-04" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="22" y="52" width="155" height="70" rx="5"/><text class="title" x="99" y="78" text-anchor="middle">CatalogService</text><text class="small" x="99" y="99" text-anchor="middle">local application API</text>
+                    <rect class="node blue" x="248" y="52" width="190" height="70" rx="5"/><text class="title" x="343" y="76" text-anchor="middle">ConsumerCouncil</text><text class="title" x="343" y="94" text-anchor="middle">SourceClient</text><text class="small" x="343" y="112" text-anchor="middle">&lt;&lt;gateway&gt;&gt;</text>
+                    <rect class="external" x="510" y="52" width="148" height="70" rx="5"/><text class="title" x="584" y="78" text-anchor="middle">Price feed</text><text class="small" x="584" y="100" text-anchor="middle">HTTP + JSON</text>
+                    <rect class="node" x="22" y="212" width="155" height="70" rx="5"/><text class="title" x="99" y="238" text-anchor="middle">AskController</text><text class="small" x="99" y="260" text-anchor="middle">conversation boundary</text>
+                    <rect class="node blue" x="248" y="212" width="190" height="70" rx="5"/><text class="title" x="343" y="238" text-anchor="middle">DeepSeekChatClient</text><text class="small" x="343" y="260" text-anchor="middle">&lt;&lt;gateway&gt;&gt;</text>
+                    <rect class="external" x="510" y="212" width="148" height="70" rx="5"/><text class="title" x="584" y="238" text-anchor="middle">LLM endpoint</text><text class="small" x="584" y="260" text-anchor="middle">HTTP + tools</text>
+                    <path class="arrow" marker-end="url(#arrow-04)" d="M177 87 H248"/><path class="arrow" marker-end="url(#arrow-04)" d="M438 87 H510"/>
+                    <path class="arrow" marker-end="url(#arrow-04)" d="M177 247 H248"/><path class="arrow" marker-end="url(#arrow-04)" d="M438 247 H510"/>
+                    <text class="label" x="185" y="76">fetch()</text><text class="label" x="451" y="76">GET</text><text class="label" x="185" y="236">reply()</text><text class="label" x="449" y="236">POST</text>
+                    <path class="arrow dash" d="M219 36 V143 M219 196 V303"/><text class="small" x="228" y="34">protocol boundary</text>
+                  </svg>
+                  <figcaption>Gateway classes contain timeouts, request formatting, response limits, and protocol exceptions.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern strong" data-search="immutable dto data transfer object read model record view defensive copy product item listing summary">
+            <details>
+              <summary>
+                <span class="finding-no">05</span>
+                <span class="finding-title"><h3>Immutable DTO and read-model boundaries</h3><p>Records protect callers from mutable JPA entities</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied principle:</strong> web, chat, and summary code receives immutable view objects rather than mutable persistence entities.</p>
+                  <ul class="evidence-list">
+                    <li><code>ProductView</code>, <code>ListingView</code>, <code>ItemView</code>, <code>Summary</code>, and <code>TrackingView</code> are records.</li>
+                    <li>Several compact constructors use <code>List.copyOf</code> for defensive collection copies.</li>
+                    <li>Static mapping methods translate localized and associated entity state at the boundary.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Views cannot mutate entity fields accidentally; read models can expose exactly what a page or tool needs.</div><div><b>Boundary</b>Records are a data-carrier technique, not by themselves a complete domain architecture.</div></div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/ProductView.java">ProductView.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/shopping/ItemView.java">ItemView.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/shopping/Summary.java">Summary.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · class mapping</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 330" role="img" aria-labelledby="uml-05-title">
+                    <title id="uml-05-title">Persistent ProductEntity maps to immutable ProductView and then consumers</title>
+                    <defs><marker id="arrow-05" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="26" y="112" width="174" height="112" rx="5"/><line class="arrow" x1="26" y1="151" x2="200" y2="151"/><text class="title" x="113" y="136" text-anchor="middle">ProductEntity</text><text class="small" x="40" y="176">mutable JPA fields</text><text class="small" x="40" y="197">listings + offers</text>
+                    <rect class="node blue" x="260" y="82" width="200" height="172" rx="5"/><line class="arrow" x1="260" y1="122" x2="460" y2="122"/><text class="title" x="360" y="105" text-anchor="middle">&lt;&lt;record&gt;&gt; ProductView</text><text class="small" x="275" y="147">code · brand · name</text><text class="small" x="275" y="169">List&lt;ListingView&gt;</text><text class="small" x="275" y="191">lowestPrice</text><text class="small" x="275" y="215">List.copyOf(listings)</text><text class="small" x="275" y="237">static from(entity)</text>
+                    <rect class="node amber" x="520" y="82" width="136" height="68" rx="5"/><text class="title" x="588" y="109" text-anchor="middle">Thymeleaf</text><text class="small" x="588" y="130" text-anchor="middle">template reads</text>
+                    <rect class="node amber" x="520" y="186" width="136" height="68" rx="5"/><text class="title" x="588" y="213" text-anchor="middle">Ask tools</text><text class="small" x="588" y="234" text-anchor="middle">checked facts</text>
+                    <path class="arrow" marker-end="url(#arrow-05)" d="M200 168 H260"/><path class="arrow" marker-end="url(#arrow-05)" d="M460 135 H520"/><path class="arrow" marker-end="url(#arrow-05)" d="M460 207 H520"/>
+                    <text class="label" x="209" y="154">maps</text><text class="label" x="471" y="123">uses</text>
+                    <text class="small" x="26" y="42">Persistence objects stay inside the transaction and service layer.</text>
+                  </svg>
+                  <figcaption>The read-model boundary is especially useful because open-session-in-view is disabled.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern strong" data-search="transaction consistency unit of work atomic replacement catalogue import mandatory propagation rollback h2">
+            <details>
+              <summary>
+                <span class="finding-no">06</span>
+                <span class="finding-title"><h3>Transaction boundary and Unit of Work</h3><p>Atomic catalogue replacement with related observations and alerts</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied principle:</strong> a multi-table workflow commits as one consistency unit or rolls back together.</p>
+                  <ul class="evidence-list">
+                    <li><code>CatalogReplacementService.replace()</code> is transactional.</li>
+                    <li>The transaction replaces listings, deactivates missing products, records observations, and evaluates alert rules.</li>
+                    <li>Nested evaluators require an existing transaction with <code>Propagation.MANDATORY</code>.</li>
+                    <li>A failed LIVE refresh preserves the previously accepted catalogue.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Pages cannot see accepted metadata that refers to a half-replaced catalogue.</div><div><b>Boundary</b>Spring JPA is the Unit of Work implementation; the project does not hand-code transaction tracking.</div></div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/catalog/importer/CatalogReplacementService.java">CatalogReplacementService.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/notifications/WatchRuleService.java">WatchRuleService.java</a>
+                    <a class="source" href="src/test/java/com/pricewatch/catalog/DailyCatalogueRefreshTest.java">DailyCatalogueRefreshTest.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · sequence with transaction</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 360" role="img" aria-labelledby="uml-06-title">
+                    <title id="uml-06-title">Catalogue replacement performs all database work inside one transaction</title>
+                    <defs><marker id="arrow-06" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="22" y="24" width="136" height="48" rx="4"/><text class="title" x="90" y="54" text-anchor="middle">DailyRefresh</text>
+                    <rect class="node blue" x="201" y="24" width="154" height="48" rx="4"/><text class="title" x="278" y="54" text-anchor="middle">ReplacementService</text>
+                    <rect class="node amber" x="400" y="24" width="118" height="48" rx="4"/><text class="title" x="459" y="54" text-anchor="middle">Tracking</text>
+                    <rect class="node amber" x="558" y="24" width="100" height="48" rx="4"/><text class="title" x="608" y="54" text-anchor="middle">Rules</text>
+                    <path class="arrow" d="M90 72 V330"/><path class="arrow" d="M278 72 V330"/><path class="arrow" d="M459 72 V330"/><path class="arrow" d="M608 72 V330"/>
+                    <rect class="node blue" x="177" y="102" width="325" height="184" rx="7" opacity=".2"/>
+                    <text class="label" x="187" y="121">@Transactional</text>
+                    <path class="arrow" marker-end="url(#arrow-06)" d="M90 142 H278"/><text class="label" x="154" y="132">replace()</text>
+                    <path class="arrow" marker-end="url(#arrow-06)" d="M278 174 H400"/><text class="label" x="302" y="164">deactivate + upsert</text>
+                    <path class="arrow" marker-end="url(#arrow-06)" d="M278 207 H459"/><text class="label" x="326" y="197">record LIVE observations</text>
+                    <path class="arrow" marker-end="url(#arrow-06)" d="M278 240 H608"/><text class="label" x="394" y="230">evaluate (MANDATORY)</text>
+                    <path class="arrow dash" marker-end="url(#arrow-06)" d="M608 266 H278"/><text class="label" x="390" y="285">commit all / rollback all</text>
+                    <path class="arrow dash" marker-end="url(#arrow-06)" d="M278 312 H90"/>
+                    <text class="label" x="135" y="302">ImportStatus</text>
+                  </svg>
+                  <figcaption>Observation creation, alert evaluation, products, listings, and accepted-import metadata share one transaction.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="pattern framework" data-search="strategy locale resolver display language watch price kind behavioral variant pluggable">
+            <details>
+              <summary>
+                <span class="finding-no">07</span>
+                <span class="finding-title"><h3>Strategy through framework contracts</h3><p>Pluggable locale resolution and encapsulated rule variants</p></span>
+                <span class="badge framework">Framework</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied pattern:</strong> Spring selects a locale-resolution strategy through <code>LocaleResolver</code>; the application supplies <code>DisplayLocaleResolver</code>.</p>
+                  <ul class="evidence-list">
+                    <li>Spring MVC talks to the interface, while Market Desk reads the persisted display preference.</li>
+                    <li><code>WatchPriceKind</code> encapsulates validation and matching for target, amount-drop, and percentage-drop variants.</li>
+                    <li><code>WatchRepeat</code> similarly owns recurrence calculations for each repeat value.</li>
+                  </ul>
+                  <div class="callout">This is a Strategy-shaped framework boundary and behavior enumeration. The watch enums are not separately injected strategy objects, and adding a new enum constant still changes application logic.</div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/DisplayLocaleResolver.java">DisplayLocaleResolver.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/notifications/WatchPriceKind.java">WatchPriceKind.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/notifications/WatchRepeat.java">WatchRepeat.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · interface realization</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 340" role="img" aria-labelledby="uml-07-title">
+                    <title id="uml-07-title">Spring MVC uses LocaleResolver implemented by DisplayLocaleResolver</title>
+                    <defs><marker id="arrow-07" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node amber" x="28" y="45" width="150" height="70" rx="5"/><text class="title" x="103" y="73" text-anchor="middle">Spring MVC</text><text class="small" x="103" y="95" text-anchor="middle">&lt;&lt;context&gt;&gt;</text>
+                    <rect class="interface" x="265" y="36" width="185" height="88" rx="5"/><text class="title" x="357" y="62" text-anchor="middle">&lt;&lt;interface&gt;&gt;</text><text class="title" x="357" y="82" text-anchor="middle">LocaleResolver</text><text class="small" x="357" y="104" text-anchor="middle">resolveLocale(request)</text>
+                    <rect class="node" x="257" y="202" width="200" height="82" rx="5"/><text class="title" x="357" y="229" text-anchor="middle">DisplayLocaleResolver</text><text class="small" x="357" y="251" text-anchor="middle">saved language strategy</text><text class="small" x="357" y="269" text-anchor="middle">request-scoped cache</text>
+                    <rect class="node blue" x="510" y="202" width="146" height="82" rx="5"/><text class="title" x="583" y="227" text-anchor="middle">Preferences</text><text class="small" x="583" y="250" text-anchor="middle">en · zh-Hant</text><text class="small" x="583" y="269" text-anchor="middle">zh-Hans</text>
+                    <path class="arrow" marker-end="url(#arrow-07)" d="M178 80 H265"/><path class="arrow dash" marker-end="url(#arrow-07)" d="M357 202 V124"/><path class="arrow" marker-end="url(#arrow-07)" d="M457 243 H510"/>
+                    <text class="label" x="190" y="69">uses</text><text class="label" x="369" y="165">implements</text><text class="label" x="469" y="231">reads</text>
+                  </svg>
+                  <figcaption>The language behavior can change behind the resolver contract without changing Spring MVC's caller.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="pattern framework" data-search="template method once per request filter local request guard spring hook doFilterInternal">
+            <details>
+              <summary>
+                <span class="finding-no">08</span>
+                <span class="finding-title"><h3>Template Method at the request-filter hook</h3><p>Spring owns the algorithm; the app supplies the policy step</p></span>
+                <span class="badge framework">Framework</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied pattern:</strong> <code>LocalRequestGuard</code> overrides one hook while Spring's base class controls once-per-request filter execution.</p>
+                  <ul class="evidence-list">
+                    <li><code>OncePerRequestFilter</code> owns the lifecycle and guarantees one execution per request.</li>
+                    <li><code>doFilterInternal</code> supplies host, Origin, and cross-site write policy.</li>
+                    <li>The subclass calls <code>chain.doFilter()</code> only after the policy accepts the request.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Security policy is small and testable; framework sequencing is not duplicated.</div><div><b>Boundary</b>The Template Method is implemented by Spring; Market Desk supplies one override.</div></div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/LocalRequestGuard.java">LocalRequestGuard.java</a>
+                    <a class="source" href="src/test/java/com/pricewatch/web/LocalRequestGuardTest.java">LocalRequestGuardTest.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · inheritance and hook</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 330" role="img" aria-labelledby="uml-08-title">
+                    <title id="uml-08-title">LocalRequestGuard overrides OncePerRequestFilter hook</title>
+                    <defs><marker id="arrow-08" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node blue" x="200" y="28" width="280" height="106" rx="5"/><line class="arrow" x1="200" y1="70" x2="480" y2="70"/><text class="title" x="340" y="52" text-anchor="middle">OncePerRequestFilter</text><text class="small" x="340" y="92" text-anchor="middle">doFilter(request, response, chain)</text><text class="small" x="340" y="113" text-anchor="middle">lifecycle template &lt;&lt;Spring&gt;&gt;</text>
+                    <rect class="node" x="200" y="220" width="280" height="82" rx="5"/><text class="title" x="340" y="246" text-anchor="middle">LocalRequestGuard</text><text class="small" x="340" y="271" text-anchor="middle">doFilterInternal(request, response, chain)</text><text class="small" x="340" y="289" text-anchor="middle">local-host + same-origin policy</text>
+                    <path class="arrow" d="M340 220 V134"/><path d="M331 144 L340 134 L349 144 Z" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/>
+                    <rect class="node amber" x="24" y="44" width="132" height="64" rx="5"/><text class="title" x="90" y="70" text-anchor="middle">FilterChain</text><text class="small" x="90" y="91" text-anchor="middle">continue / reject</text>
+                    <path class="arrow dash" marker-end="url(#arrow-08)" d="M200 81 H156"/>
+                    <path class="arrow dash" marker-end="url(#arrow-08)" d="M480 261 H636"/>
+                    <text class="small" x="526" y="248">policy extension</text><text class="label" x="350" y="177">inherits algorithm</text>
+                  </svg>
+                  <figcaption>The framework template runs the subclass hook; the subclass does not reimplement filter lifecycle behavior.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="pattern framework" data-search="observer event listener application ready context refreshed daily refresh tracking reconcile spring event">
+            <details>
+              <summary>
+                <span class="finding-no">09</span>
+                <span class="finding-title"><h3>Observer through Spring lifecycle events</h3><p>Startup and context hooks without direct publication code</p></span>
+                <span class="badge framework">Framework</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied pattern:</strong> application components subscribe to Spring lifecycle events using <code>@EventListener</code>.</p>
+                  <ul class="evidence-list">
+                    <li><code>DailyRefreshPages.startup()</code> reacts to <code>ApplicationReadyEvent</code>.</li>
+                    <li><code>TrackingService.reconcileWishlistTracking()</code> reacts to <code>ContextRefreshedEvent</code>.</li>
+                    <li>The event publisher and listener registration belong to the Spring container.</li>
+                  </ul>
+                  <div class="callout">This is Observer behavior at the framework lifecycle boundary. It is not evidence that business features communicate through a domain event bus.</div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/DailyRefreshPages.java">DailyRefreshPages.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/tracking/TrackingService.java">TrackingService.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · publish / subscribe</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 330" role="img" aria-labelledby="uml-09-title">
+                    <title id="uml-09-title">Spring publishes application lifecycle events to listener methods</title>
+                    <defs><marker id="arrow-09" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node blue" x="244" y="26" width="192" height="72" rx="5"/><text class="title" x="340" y="53" text-anchor="middle">Spring container</text><text class="small" x="340" y="75" text-anchor="middle">&lt;&lt;publisher&gt;&gt;</text>
+                    <ellipse class="interface" cx="180" cy="169" rx="112" ry="42"/><text class="title" x="180" y="164" text-anchor="middle">ApplicationReadyEvent</text><text class="small" x="180" y="184" text-anchor="middle">lifecycle notification</text>
+                    <ellipse class="interface" cx="500" cy="169" rx="112" ry="42"/><text class="title" x="500" y="164" text-anchor="middle">ContextRefreshedEvent</text><text class="small" x="500" y="184" text-anchor="middle">lifecycle notification</text>
+                    <rect class="node" x="78" y="258" width="204" height="52" rx="5"/><text class="title" x="180" y="282" text-anchor="middle">DailyRefreshPages</text><text class="small" x="180" y="300" text-anchor="middle">startup()</text>
+                    <rect class="node" x="398" y="258" width="204" height="52" rx="5"/><text class="title" x="500" y="282" text-anchor="middle">TrackingService</text><text class="small" x="500" y="300" text-anchor="middle">reconcileWishlistTracking()</text>
+                    <path class="arrow dash" marker-end="url(#arrow-09)" d="M303 98 L180 127"/><path class="arrow dash" marker-end="url(#arrow-09)" d="M377 98 L500 127"/>
+                    <path class="arrow" marker-end="url(#arrow-09)" d="M180 211 V258"/><path class="arrow" marker-end="url(#arrow-09)" d="M500 211 V258"/>
+                    <text class="label" x="200" y="118">publish</text><text class="label" x="440" y="118">publish</text><text class="label" x="190" y="239">subscribe</text><text class="label" x="510" y="239">subscribe</text>
+                  </svg>
+                  <figcaption>Spring owns the Observer registration and publication; the listener methods own the response.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern partial" data-search="command cqs ask proposal operation confirm stale snapshot read propose write">
+            <details>
+              <summary>
+                <span class="finding-no">10</span>
+                <span class="finding-title"><h3>Command-like proposals and Command / Query Separation</h3><p>Read tools produce evidence; write intents wait for authorization</p></span>
+                <span class="badge partial">Adapted</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied design:</strong> Ask tools describe an intent as data, while the controller decides whether to apply it directly or wait for confirmation.</p>
+                  <ul class="evidence-list">
+                    <li><code>Change</code> and <code>Operation</code> records capture an intended write and a snapshot.</li>
+                    <li>Read tools do not write; proposal tools create pending operations.</li>
+                    <li>Application state is checked again before an operation is applied, producing a new proposal when stale.</li>
+                    <li>Important changes require an explicit user action bound to the current chat and consumed once.</li>
+                  </ul>
+                  <div class="callout">This is Command-like, with useful CQS and confirmation boundaries. It is not the classic Command pattern because operations do not implement a common polymorphic <code>execute()</code>; dispatch still lives in a switch.</div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/AskShoppingTools.java">AskShoppingTools.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/web/AskController.java">AskController.java</a>
+                    <a class="source" href="src/test/java/com/pricewatch/web/AskTurnTest.java">AskTurnTest.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · proposal sequence</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 365" role="img" aria-labelledby="uml-10-title">
+                    <title id="uml-10-title">Ask tools prepare operations, controller checks snapshots, user confirms, service applies</title>
+                    <defs><marker id="arrow-10" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="18" y="24" width="112" height="48" rx="4"/><text class="title" x="74" y="54" text-anchor="middle">Model</text>
+                    <rect class="node blue" x="170" y="24" width="130" height="48" rx="4"/><text class="title" x="235" y="54" text-anchor="middle">AskShoppingTools</text>
+                    <rect class="node blue" x="340" y="24" width="116" height="48" rx="4"/><text class="title" x="398" y="54" text-anchor="middle">AskController</text>
+                    <rect class="node amber" x="496" y="24" width="80" height="48" rx="4"/><text class="title" x="536" y="54" text-anchor="middle">User</text>
+                    <rect class="node" x="608" y="24" width="58" height="48" rx="4"/><text class="title" x="637" y="54" text-anchor="middle">Service</text>
+                    <path class="arrow" d="M74 72 V340"/><path class="arrow" d="M235 72 V340"/><path class="arrow" d="M398 72 V340"/><path class="arrow" d="M536 72 V340"/><path class="arrow" d="M637 72 V340"/>
+                    <path class="arrow" marker-end="url(#arrow-10)" d="M74 112 H235"/><text class="label" x="111" y="102">propose_tool()</text>
+                    <path class="arrow dash" marker-end="url(#arrow-10)" d="M235 153 H398"/><text class="label" x="275" y="143">Operation + snapshot</text>
+                    <path class="arrow" marker-end="url(#arrow-10)" d="M398 194 H536"/><text class="label" x="431" y="184">preview</text>
+                    <path class="arrow" marker-end="url(#arrow-10)" d="M536 235 H398"/><text class="label" x="449" y="225">confirm</text>
+                    <path class="arrow" marker-end="url(#arrow-10)" d="M398 276 H637"/><text class="label" x="476" y="266">re-prepare + apply</text>
+                    <path class="arrow dash" marker-end="url(#arrow-10)" d="M637 309 H398"/><text class="label" x="482" y="299">stale? re-propose</text>
+                    <path class="arrow dash" marker-end="url(#arrow-10)" d="M398 335 H74"/><text class="label" x="160" y="325">receipt / updated transcript</text>
+                  </svg>
+                  <figcaption>The operation is data until the application re-checks the snapshot and authorizes the write.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle pattern partial" data-search="state machine finite state ready waiting replying ask conversation guard transition">
+            <details>
+              <summary>
+                <span class="finding-no">11</span>
+                <span class="finding-title"><h3>Explicit finite-state workflow</h3><p>Ask turns are guarded through READY, WAITING, and REPLYING</p></span>
+                <span class="badge partial">Adapted</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied principle:</strong> the request pipeline uses named states so duplicate provider calls and overlapping user messages are rejected or deferred.</p>
+                  <ul class="evidence-list">
+                    <li><code>TurnState</code> captures <code>READY</code>, <code>WAITING</code>, and <code>REPLYING</code>.</li>
+                    <li>A second message is rejected while the conversation is not ready.</li>
+                    <li>Only one request can claim a waiting turn and enter the provider loop.</li>
+                    <li>Failures return to a retryable waiting state; success returns to ready.</li>
+                  </ul>
+                  <div class="callout">This is a real finite-state machine implemented with an enum and transition code. It is not the classic State object pattern because behavior is not split into interchangeable state classes.</div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/AskController.java">AskController.java</a>
+                    <a class="source" href="src/test/java/com/pricewatch/web/AskTurnTest.java">AskTurnTest.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · state machine</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 330" role="img" aria-labelledby="uml-11-title">
+                    <title id="uml-11-title">Ask turn state transitions between ready waiting and replying</title>
+                    <defs><marker id="arrow-11" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <circle cx="76" cy="165" r="10" fill="currentColor"/>
+                    <ellipse class="state" cx="192" cy="165" rx="88" ry="45"/><text class="title" x="192" y="162" text-anchor="middle">READY</text><text class="small" x="192" y="183" text-anchor="middle">accept new question</text>
+                    <ellipse class="state" cx="410" cy="92" rx="94" ry="45"/><text class="title" x="410" y="89" text-anchor="middle">WAITING</text><text class="small" x="410" y="110" text-anchor="middle">question stored</text>
+                    <ellipse class="state" cx="556" cy="238" rx="94" ry="45"/><text class="title" x="556" y="235" text-anchor="middle">REPLYING</text><text class="small" x="556" y="256" text-anchor="middle">one claimed turn</text>
+                    <path class="arrow" marker-end="url(#arrow-11)" d="M86 165 H104"/>
+                    <path class="arrow" marker-end="url(#arrow-11)" d="M269 143 C315 125 341 109 351 92"/>
+                    <path class="arrow" marker-end="url(#arrow-11)" d="M475 121 C512 148 536 175 551 193"/>
+                    <path class="arrow" marker-end="url(#arrow-11)" d="M462 238 C362 230 292 207 265 185"/>
+                    <path class="arrow dash" marker-end="url(#arrow-11)" d="M556 283 C556 314 430 314 425 137"/>
+                    <path class="arrow dash" marker-end="url(#arrow-11)" d="M142 125 C120 74 241 74 258 129"/>
+                    <text class="label" x="267" y="105">send / ask</text><text class="label" x="507" y="158">claim</text><text class="label" x="329" y="220">success</text><text class="label" x="443" y="306">failure / retry</text><text class="small" x="70" y="54">duplicate request while not READY -&gt; HTTP 409</text>
+                  </svg>
+                  <figcaption>The state labels guard side effects; tests verify one provider call, retry behavior, and one-time confirmation.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+
+          <article class="finding" data-kind="principle strong" data-search="fail fast validation least privilege trust boundary guard file size timeout tool limit quantity decimal local request">
+            <details>
+              <summary>
+                <span class="finding-no">12</span>
+                <span class="finding-title"><h3>Fail fast and least privilege at boundaries</h3><p>Local-only writes, bounded inputs, and explicit invalid states</p></span>
+                <span class="badge strong">Strong</span><span class="chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="finding-body">
+                <div class="finding-copy">
+                  <p><strong>Applied principle:</strong> untrusted edges are treated as capabilities to constrain, not as trusted input pipes.</p>
+                  <ul class="evidence-list">
+                    <li><code>LocalRequestGuard</code> permits changing state only from the local origin.</li>
+                    <li>List transfer rejects files above 1 MB, duplicate products, invalid versions, and out-of-range quantities.</li>
+                    <li>The feed client caps bytes and time; the chat client caps arguments, responses, tool calls, rounds, and duration.</li>
+                    <li>Money uses fixed-precision <code>BigDecimal</code>; unknown prices remain unknown rather than becoming zero.</li>
+                  </ul>
+                  <div class="benefit"><div><b>Benefit</b>Invalid or hostile input stops before business state changes; trust assumptions are visible.</div><div><b>Boundary</b>This is application hardening, not a complete security model or authentication design.</div></div>
+                  <div class="sources">
+                    <a class="source" href="src/main/java/com/pricewatch/web/LocalRequestGuard.java">LocalRequestGuard.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/shopping/ListTransfer.java">ListTransfer.java</a>
+                    <a class="source" href="src/main/java/com/pricewatch/web/DeepSeekChatClient.java">DeepSeekChatClient.java</a>
+                  </div>
+                </div>
+                <figure class="uml">
+                  <header><span>UML · guarded interaction</span><button class="expand-diagram" type="button">Expand</button></header>
+                  <svg viewBox="0 0 680 340" role="img" aria-labelledby="uml-12-title">
+                    <title id="uml-12-title">Boundary guards validate request, file, feed, and tool inputs before services run</title>
+                    <defs><marker id="arrow-12" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="currentColor"/></marker></defs>
+                    <rect class="node" x="26" y="40" width="132" height="64" rx="5"/><text class="title" x="92" y="68" text-anchor="middle">Untrusted input</text><text class="small" x="92" y="89" text-anchor="middle">HTTP · file · API</text>
+                    <polygon class="node amber" points="248,26 344,72 248,118 152,72"/><text class="title" x="248" y="68" text-anchor="middle">Allowed?</text><text class="small" x="248" y="86" text-anchor="middle">origin + shape + size</text>
+                    <rect class="node red" x="26" y="222" width="176" height="74" rx="5"/><text class="title" x="114" y="248" text-anchor="middle">Reject explicitly</text><text class="small" x="114" y="270" text-anchor="middle">403 · 4xx · retry state</text>
+                    <rect class="node blue" x="438" y="38" width="210" height="68" rx="5"/><text class="title" x="543" y="66" text-anchor="middle">Controller / Gateway</text><text class="small" x="543" y="87" text-anchor="middle">validated operation</text>
+                    <rect class="node blue" x="438" y="202" width="210" height="94" rx="5"/><text class="title" x="543" y="230" text-anchor="middle">Service transaction</text><text class="small" x="543" y="253" text-anchor="middle">quantity · decimal · state</text><text class="small" x="543" y="274" text-anchor="middle">repository write</text>
+                    <path class="arrow" marker-end="url(#arrow-12)" d="M158 72 H152"/>
+                    <path class="arrow" marker-end="url(#arrow-12)" d="M344 72 H438"/><text class="label" x="363" y="60">yes</text>
+                    <path class="arrow dash" marker-end="url(#arrow-12)" d="M248 118 V222"/><text class="label" x="258" y="170">no</text>
+                    <path class="arrow" marker-end="url(#arrow-12)" d="M543 106 V202"/>
+                    <text class="small" x="468" y="321">No write occurs before the edge and service checks pass.</text>
+                  </svg>
+                  <figcaption>Each trust boundary rejects invalid input close to where it enters the process.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </article>
+        </div>
+        <div class="empty" id="empty-state" hidden>No finding matches that filter. Try a broader term or another category.</div>
+      </section>
+
+      <section class="section" id="not-found">
+        <div class="section-head">
+          <div class="section-no">04</div>
+          <div>
+            <p class="eyebrow">What is not established</p>
+            <h2>Names to use carefully.</h2>
+            <p class="section-intro">Absence is not automatically a design fault. These labels would require more evidence than the current implementation provides.</p>
+          </div>
+        </div>
+        <div class="limits">
+          <article class="limit"><h3>Classic Singleton</h3><p>Spring beans commonly have singleton scope, but the container owns that lifecycle. The project has no application-coded static singleton accessor or private construction discipline.</p><span class="why">Framework scope, not an application pattern</span></article>
+          <article class="limit"><h3>Factory Method / Abstract Factory</h3><p>Records and static mapping helpers create objects, but there is no polymorphic creator hierarchy selecting interchangeable product families.</p><span class="why">Construction helpers are not enough</span></article>
+          <article class="limit"><h3>Ports and Adapters / Hexagonal</h3><p>External gateways and repositories form useful boundaries, but services and gateways are concrete and JPA annotations shape entities. Dependencies are not organized as a complete inside-out port model.</p><span class="why">Layered monolith is the accurate label</span></article>
+          <article class="limit"><h3>Classic State pattern</h3><p>The Ask workflow is a real finite-state machine, but state-specific behavior remains in <code>AskController</code> rather than interchangeable state objects.</p><span class="why">State machine: yes · State pattern: no</span></article>
+          <article class="limit"><h3>Event-driven domain architecture</h3><p>Spring publishes lifecycle events for startup and reconciliation. Feature modules otherwise call one another directly; the app does not route domain changes through an event bus.</p><span class="why">Observer at lifecycle edges only</span></article>
+          <article class="limit"><h3>Full SOLID conformance</h3><p>The app uses useful SOLID ideas, especially separation and abstraction at storage boundaries. Broad orchestrators, concrete service dependencies, and switch-based variants prevent a blanket “fully SOLID” claim.</p><span class="why">Principles are pragmatic, not ceremonial</span></article>
+        </div>
+      </section>
+
+      <section class="section" id="method">
+        <div class="section-head">
+          <div class="section-no">05</div>
+          <div>
+            <p class="eyebrow">Method and source map</p>
+            <h2>How this audit was made.</h2>
+            <p class="section-intro">The review started from the code, then used tests and project documentation to check intended behavior. A familiar vocabulary was applied only when a concrete collaboration was visible.</p>
+          </div>
+        </div>
+        <div class="score-grid">
+          <div class="score-notes">
+            <h3>Audit rules</h3>
+            <ol>
+              <li>Read the production type and every relevant collaborator before assigning a pattern.</li>
+              <li>Prefer architectural patterns when the evidence is package or request-flow based.</li>
+              <li>Label Spring-provided behavior as framework-backed.</li>
+              <li>Separate a finite-state machine or proposal record from the canonical GoF State or Command patterns.</li>
+              <li>Treat absence of a pattern as a scope statement, not a defect by default.</li>
+            </ol>
+          </div>
+          <div class="score-notes">
+            <h3>Start here</h3>
+            <p><a href="PROJECT-GUIDE.html">Interactive system architecture guide</a></p>
+            <p><a href="docs/guide/oo-patterns.html">Earlier concise OO pattern notes</a></p>
+            <p><a href="docs/Test/test-case-catalog.md">Test catalogue and implementation evidence</a></p>
+            <p><a href="docs/project-scope.md">Project scope and feature boundaries</a></p>
+            <p><a href="docs/guide/system-guide.html">Generated system field guide</a></p>
+          </div>
+        </div>
+
+        <footer class="audit-footer">
+          <div>
+            <strong>Market Desk · Design Principles Audit</strong><br>
+            Main latest · self-contained interactive HTML · UML diagrams are inline SVG.
+          </div>
+          <div><a href="#top">Back to top &uarr;</a></div>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="diagram-dialog" aria-labelledby="diagram-dialog-title">
+    <div class="dialog-head">
+      <strong id="diagram-dialog-title">Expanded UML diagram</strong>
+      <button class="dialog-close" id="dialog-close" type="button">Close</button>
+    </div>
+    <div class="dialog-content" id="dialog-content"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      "use strict";
+      var root = document.documentElement;
+      var cards = Array.from(document.querySelectorAll(".finding"));
+      var filters = Array.from(document.querySelectorAll(".filter"));
+      var search = document.getElementById("finding-search");
+      var count = document.getElementById("result-count");
+      var empty = document.getElementById("empty-state");
+      var activeFilter = "all";
+
+      function setTheme(night) {
+        root.dataset.theme = night ? "night" : "paper";
+        var button = document.getElementById("theme-toggle");
+        var label = document.getElementById("theme-label");
+        button.setAttribute("aria-pressed", String(night));
+        label.textContent = night ? "Paper blueprint" : "Night blueprint";
+        try { localStorage.setItem("market-desk-design-theme", night ? "night" : "paper"); } catch (error) {}
+      }
+
+      var storedTheme = null;
+      try { storedTheme = localStorage.getItem("market-desk-design-theme"); } catch (error) {}
+      setTheme(storedTheme === "night");
+      document.getElementById("theme-toggle").addEventListener("click", function () {
+        setTheme(root.dataset.theme !== "night");
+      });
+
+      function applyFilters() {
+        var query = search.value.trim().toLowerCase();
+        var visible = 0;
+        cards.forEach(function (card) {
+          var kinds = card.dataset.kind.split(/\s+/);
+          var haystack = (card.dataset.search + " " + card.textContent).toLowerCase();
+          var kindMatches = activeFilter === "all" || kinds.includes(activeFilter);
+          var textMatches = !query || haystack.includes(query);
+          var show = kindMatches && textMatches;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+        count.textContent = visible + (visible === 1 ? " finding" : " findings");
+        empty.hidden = visible !== 0;
+      }
+
+      filters.forEach(function (button) {
+        button.addEventListener("click", function () {
+          activeFilter = button.dataset.filter;
+          filters.forEach(function (item) { item.setAttribute("aria-pressed", String(item === button)); });
+          applyFilters();
+        });
+      });
+      search.addEventListener("input", applyFilters);
+
+      function setDetails(open) {
+        cards.forEach(function (card) {
+          if (!card.hidden) card.querySelector("details").open = open;
+        });
+      }
+      document.getElementById("open-all").addEventListener("click", function () { setDetails(true); });
+      document.getElementById("close-all").addEventListener("click", function () { setDetails(false); });
+
+      var dialog = document.getElementById("diagram-dialog");
+      var dialogContent = document.getElementById("dialog-content");
+      var dialogTitle = document.getElementById("diagram-dialog-title");
+      document.querySelectorAll(".expand-diagram").forEach(function (button) {
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          var figure = button.closest(".uml");
+          var svg = figure.querySelector("svg");
+          var title = figure.closest(".finding").querySelector("h3").textContent;
+          dialogTitle.textContent = title;
+          dialogContent.replaceChildren(svg.cloneNode(true));
+          if (typeof dialog.showModal === "function") dialog.showModal();
+          else dialog.setAttribute("open", "");
+        });
+      });
+      document.getElementById("dialog-close").addEventListener("click", function () {
+        if (typeof dialog.close === "function") dialog.close();
+        else dialog.removeAttribute("open");
+      });
+      dialog.addEventListener("click", function (event) {
+        if (event.target !== dialog) return;
+        var rect = dialog.getBoundingClientRect();
+        var inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+          event.clientY >= rect.top && event.clientY <= rect.bottom;
+        if (!inside) dialog.close();
+      });
+
+      var navLinks = Array.from(document.querySelectorAll("#side-nav a"));
+      var sections = navLinks.map(function (link) { return document.querySelector(link.getAttribute("href")); });
+      if ("IntersectionObserver" in window) {
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            navLinks.forEach(function (link) {
+              link.classList.toggle("active", link.getAttribute("href") === "#" + entry.target.id);
+            });
+          });
+        }, { rootMargin: "-25% 0px -60% 0px", threshold: 0 });
+        sections.forEach(function (section) { if (section) observer.observe(section); });
+      }
+      applyFilters();
+    }());
+  </script>
+</body>
+</html>
